@@ -25,10 +25,19 @@ protocols via a raw socket), you must set the interface to "UP" and assign an IP
         - Reads the next packet from a Wi-Fi host
         - Ignores any packet sent to the router itself
         - Performs NAPT translation for a TCP/UDP/ICMP packet
+            - Recompute checksums for IP header, TCP/UDP headers (new port nums, pseudo-header)
         - Sends the translated packet out the raw socket to the default router
     - The thread labeled “incoming NAT” repeatedly
         - Reads the next packet from the Internet
         - Ignores any packet that does not match NAT table entries
         - Performs NAPT translation on a TCP/UDP.ICMP packet
+            - Recompute checksums for IP header, TCP/UDP headers (new port nums, pseudo-header)
         - Sends the translated packet to the correct Wi-Fi host
     - Recompute checksums (on UDP and TCP packets)
+- DHCP Server
+    - Assign IP addresses to new hosts
+    - Idea: for the current network, assign 192.168.1.x (leaving the other network to be 192.168.0.x)
+- Management Application
+    - Be able to perform the following
+        - Dump the NAT table on the router
+        - TBC
