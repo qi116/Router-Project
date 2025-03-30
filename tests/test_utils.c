@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <assert.h>
+#include <stdlib.h>
 
 
 uint16_t ones_complement_checksum(const void *data, int data_len);
@@ -38,5 +39,30 @@ int main() {
 
     uint8_t backwards_data[] = {0xFE, 0xDC, 0xAB, 0x98};
     run_test("Test 6 - All Ones", backwards_data, sizeof(backwards_data), 0x558A);
+
+
+    // Test that will overflow past an unsigned integer. Probably won't happen for a packet, but nice sanity check
+    unsigned int ADDING_CONST = 0xFEFE;
+    unsigned long total = ADDING_CONST * ((unsigned long)100000); // 5080000000
+    //unsigned int result = 0;
+
+    int ARR_SIZE = (total / ADDING_CONST) * sizeof(unsigned int);
+    uint8_t *arr = malloc(ARR_SIZE);
+    if (!arr) {
+        printf("Memory allocation failed\n");
+        return 1;
+    }
+    unsigned long index = 0;
+    // This overflow an end up being 25400000
+    for (unsigned long i = 0; i < total; i += ADDING_CONST) {
+        //result += ADDING_CONST;
+        arr[index++] = 0xFE; // Store 0xFE in the array
+        arr[index++] = 0xFE;  
+    }
+    // Uncomment this line to get verification on this test case
+    //printf("Final result (after overflow): %u\n", result);
+    run_test("Test 7 - Big Data", arr, ARR_SIZE, 0x2829);
+    free(arr);
+    return 0;
 
 }
