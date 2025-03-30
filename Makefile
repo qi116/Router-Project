@@ -1,26 +1,31 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -g
-SRC_DIR = .
-TEST_DIR = tests
-OBJDIR = .
-SRC = $(SRC_DIR)/utils.c $(TEST_DIR)/test_utils.c
-OBJ = $(SRC:%.c=$(OBJDIR)/%.o)
-TARGET = test_utils
+CFLAGS = -Wall -Wextra -Werror -g
+SRC = utils.c
+TEST_SRC = tests/test_utils.c
+OBJ_DIR = obj
+OBJ = $(OBJ_DIR)/utils.o
+TEST_OBJ = $(OBJ_DIR)/test_utils.o
+TEST_EXEC = $(TEST_SRC:.c=)  # Keeps the same name as the source file
 
-# Build the target (test_utils executable)
-$(TARGET): $(OBJ)
-	$(CC) $(OBJ) -o $(TARGET)
+all: $(TEST_EXEC)
 
-# Build object files
-$(OBJDIR)/%.o: %.c | $(OBJDIR)
+# Ensure obj directory exists
+$(OBJ_DIR):
+	mkdir -p $(OBJ_DIR)
+
+# Compile utils.c into obj/utils.o
+$(OBJ): $(SRC) | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# Clean up object files and the target
+# Compile test_utils.c into obj/test_utils.o
+$(TEST_OBJ): $(TEST_SRC) | $(OBJ_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# Link the test executable with the same name as the source file
+$(TEST_EXEC): $(TEST_OBJ) $(OBJ)
+	$(CC) $(CFLAGS) -o $@ $^
+
 clean:
-	rm -rf $(OBJDIR) $(TARGET)
+	rm -rf $(OBJ_DIR) $(TEST_EXEC)
 
-# Run the test
-run: $(TARGET)
-	./$(TARGET)
-
-.PHONY: clean run
+.PHONY: all clean
