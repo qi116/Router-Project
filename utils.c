@@ -6,8 +6,44 @@
 #include <string.h>
 #include <ctype.h>
 #include <assert.h>
+#include <arpa/inet.h>
+#include <netinet/ip.h> // For struct iphdr
 
 
+
+void convert_id_to_ip(unsigned short id, struct iphdr *ip_hdr, bool src) {
+    /* 
+    function to convert an id to an IP address. Assumes we store address in last octet. May need to modify 
+    */
+
+    char* ip_str = (char*)malloc(16);
+    if (!ip_str) {
+        perror("Memory allocation failed");
+        exit(1);
+    }
+
+    snprintf(ip_str, 16, "10.0.0.%hu", id);
+
+    if (src) {
+    // converts character to src address 
+        if (inet_pton(AF_INET, ip_str, &(ip_hdr->saddr)) != 1) {
+            perror("inet_pton failed");
+            free(ip_str);  // Clean up memory on failure
+            exit(1);
+        }
+        // Make sure to convert back to to network byte order 
+        ip_hdr->saddr = htonl(ip_hdr->saddr);
+    }
+    else {
+        if (inet_pton(AF_INET, ip_str, &(ip_hdr->daddr)) != 1) {
+            perror("inet_pton failed");
+            free(ip_str);
+            exit(1);
+        }
+        ip_hdr->daddr = htonl(ip_hdr->daddr);
+    }
+    free(ip_str); // Clean up memory
+}
 
 
 uint16_t ones_complement_checksum(const void *data, int data_len) {
@@ -104,7 +140,7 @@ int hashFunction(struct hashMap* mp, char* key)
 {
     int bucketIndex;
     int sum = 0, factor = 31;
-    for (int i = 0; i < strlen(key); i++) {
+    for (unsigned long i = 0; i < strlen(key); i++) {
  
         // sum = sum + (ascii value of
         // char * (primeNumber ^ x))...
