@@ -19,7 +19,8 @@ typedef struct {
     unsigned short ip_id;
     uint8_t mac[8];
     time_t lease_time; // may play with this variable later
-    pthread_mutex_t mutex;
+    pthread_mutex_t read_lock;
+    pthread_mutex_t write_lock;
 } dhcp_entry_t;
 
 typedef struct {
@@ -27,6 +28,7 @@ typedef struct {
     int curr_entry;
 } dhcp_t;
 
+extern dhcp_t * dhcp_stack; // DHCP table
 
 // TODO - include all possible globally shared variables
 extern uint16_t public_ip;                          // public ip address of the router
