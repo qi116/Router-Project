@@ -15,6 +15,27 @@
 #define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
 #define IP_POOL_SIZE 10 //can increase this later
 
+#define DHCP_MAGIC_COOKIE 0x63825363
+
+/* 
+Describes the DHCP payload. Same structure across all DHCP messages. Exclusive to this file
+*/
+struct dhcp_packet{
+    uint8_t op, htype, hlen, hops;
+    uint32_t xid;
+    uint16_t secs, flags;
+    struct in_addr ciaddr; // Client IP Address
+    struct in_addr yiaddr; //  Your IP Address
+    struct in_addr siaddr; // Server IP Address
+    struct in_addr giaddr; // Gateway IP Address
+    uint8_t chaddr[16];  // Client hardware MAC Address
+    uint8_t sname[64];  // Optional server host name (null-terminated)
+    uint8_t file[128];  // Boot file name (null-terminated)
+    uint32_t magic_cookie;  // Unique identifier: Should be 0x63825363
+    unsigned char options[255]; 
+    // The options field is variable length, and google says max lenght is 255
+};
+
 struct lease_entry {
     char mac_addr[18];
     char ip_addr[16];
@@ -67,6 +88,14 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip) 
     printf("Sent: DHCPACK with IP %s\n", ip);
 }
 
+void print_hex(const char *buffer, int len) {
+    for (int i = 0; i < len; i++) {
+        printf("%02X ", (unsigned char)buffer[i]);
+        if ((i + 1) % 16 == 0) printf("\n");
+    }
+    printf("\n");
+}
+
 void handle_dhcp_server() {
     int sockfd;
     struct sockaddr_in server_addr, client_addr;
@@ -102,7 +131,20 @@ void handle_dhcp_server() {
         int recv_len = recvfrom(sockfd, buffer, BUFFER_SIZE, 0, (struct sockaddr *)&client_addr, &client_len);
         if (recv_len > 0) {
             buffer[recv_len] = '\0';
-            printf("Received: %s (len: %d)\n", buffer, recv_len);
+            printf("Received packet of length: %d\n", recv_len);
+            print_hex(buffer, recv_len);
+
+            struct dhcp_packet *dhcp = (struct dhcp_packet *) buffer;
+            if (ntohl(dhcp->magic_cookie) == DHCP_MAGIC_COOKIE) {
+                printf("Valid DHCP Packet\n");
+                // Check if it's a DISCOVER (Option 53, value 1)
+                for (int i = 0; i < 312; i++) {
+                    if (dhcp->options[i] == 53 && dhcp->options[i + 1] == 1 && dhcp->options[i + 2] == 1) {
+                        printf("Received DHCP DISCOVER\n");
+                        break;
+                    }
+                }
+            }
             
             if (strncmp(buffer, "DHCPDISCOVER", 12) == 0) {
                 printf("DISCOVER\n");
