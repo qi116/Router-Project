@@ -102,7 +102,7 @@ void handle_dhcp_server() {
         int recv_len = recvfrom(sockfd, buffer, BUFFER_SIZE, 0, (struct sockaddr *)&client_addr, &client_len);
         if (recv_len > 0) {
             buffer[recv_len] = '\0';
-            printf("Received: %s\n", buffer);
+            printf("Received: %s (len: %d)\n", buffer, recv_len);
             
             if (strncmp(buffer, "DHCPDISCOVER", 12) == 0) {
                 printf("DISCOVER\n");
