@@ -37,6 +37,7 @@ typedef struct {
 } nat_entry_t;
 
 
+
 // TODO - include all possible globally shared variables
 extern uint16_t public_ip;                          // public ip address of the router
 extern ext_nat_lookup;
