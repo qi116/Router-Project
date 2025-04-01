@@ -23,9 +23,12 @@ struct lease_entry {
 struct lease_entry ip_pool[IP_POOL_SIZE];
 int next_available_ip = 0;
 
+/* 
+Can change this to be a queue later
+*/
 void initialize_ip_pool() {
     struct in_addr base_ip;
-    inet_aton(IP_POOL_START, &base_ip);
+    inet_aton(IP_POOL_START, &base_ip); //starting ip converted to binary form and put into base_ip
     for (int i = 0; i < IP_POOL_SIZE; i++) {
         struct in_addr new_ip;
         new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i);
@@ -34,6 +37,9 @@ void initialize_ip_pool() {
     }
 }
 
+/*
+Will be better when we use a queue
+*/
 char* assign_ip(const char *mac) {
     for (int i = 0; i < IP_POOL_SIZE; i++) {
         if (strcmp(ip_pool[i].mac_addr, mac) == 0) {
@@ -74,7 +80,7 @@ void handle_dhcp_server() {
     }
 
     int broadcast = 1;
-    setsockopt(sockfd, SOL_SOCKET, SO_BROADCAST, &broadcast, sizeof(broadcast));
+    setsockopt(sockfd, SOL_SOCKET, SO_BROADCAST, &broadcast, sizeof(broadcast)); // allows socket to send broadcast messages
     
     memset(&server_addr, 0, sizeof(server_addr));
     server_addr.sin_family = AF_INET;
