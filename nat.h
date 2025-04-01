@@ -13,7 +13,7 @@ typedef struct {
     // TODO - extra parameters if necessary
 } nat_entry_t;
 
-void incoming_nat();
-void outgoing_nat();
+void incoming_nat(int insocket, int outsocket);
+void outgoing_nat(int insocket, int outsocket);
 
 #endif // nat.h
