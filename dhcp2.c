@@ -105,11 +105,13 @@ void handle_dhcp_server() {
             printf("Received: %s\n", buffer);
             
             if (strncmp(buffer, "DHCPDISCOVER", 12) == 0) {
+                printf("DISCOVER\n");
                 char *offered_ip = assign_ip("FAKE-MAC-ADDRESS"); // Replace with real MAC extraction
                 if (offered_ip) {
                     send_dhcp_offer(sockfd, &client_addr, offered_ip);
                 }
             } else if (strncmp(buffer, "DHCPREQUEST", 11) == 0) {
+                printf("REQUEST");
                 char *assigned_ip = assign_ip("FAKE-MAC-ADDRESS"); // Replace with real MAC extraction
                 if (assigned_ip) {
                     send_dhcp_ack(sockfd, &client_addr, assigned_ip);
