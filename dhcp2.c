@@ -9,11 +9,18 @@
 #include <ctype.h>
 #include <arpa/inet.h>
 
+
+# define BROADCAST 1
 #define DHCP_SERVER_PORT 67
 #define DHCP_CLIENT_PORT 68
 #define BUFFER_SIZE 1024
 #define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
 #define IP_POOL_SIZE 10 //can increase this later
+
+#define DHCP_DISCOVER 1
+#define DHCP_OFFER 2
+#define DHCP_REQUEST 3
+#define DHCP_ACK 4
 
 #define DHCP_MAGIC_COOKIE 0x63825363
 
@@ -52,8 +59,8 @@ void initialize_ip_pool() {
     inet_aton(IP_POOL_START, &base_ip); //starting ip converted to binary form and put into base_ip
     for (int i = 0; i < IP_POOL_SIZE; i++) {
         struct in_addr new_ip;
-        new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i);
-        strcpy(ip_pool[i].ip_addr, inet_ntoa(new_ip));
+        new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i); // initial IP address incremented by i 
+        strcpy(ip_pool[i].ip_addr, inet_ntoa(new_ip)); // converts to a human readable string
         ip_pool[i].mac_addr[0] = '\0';  // Mark as unused
     }
 }
@@ -103,6 +110,7 @@ void handle_dhcp_server() {
     char buffer[BUFFER_SIZE];
 
     sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+    // Create normal socket
     if (sockfd < 0) {
         perror("Socket creation failed");
         exit(EXIT_FAILURE);
@@ -113,7 +121,7 @@ void handle_dhcp_server() {
     
     memset(&server_addr, 0, sizeof(server_addr));
     server_addr.sin_family = AF_INET;
-    server_addr.sin_addr.s_addr = INADDR_ANY;
+    server_addr.sin_addr.s_addr = INADDR_ANY; // bind to all network interfaces (we need to change this later?)
     server_addr.sin_port = htons(DHCP_SERVER_PORT);
 
     if (bind(sockfd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0) {
@@ -122,8 +130,9 @@ void handle_dhcp_server() {
         exit(EXIT_FAILURE);
     }
 
-    printf("DHCP Server Listening on port %d...\n", DHCP_SERVER_PORT);
+    //printf("DHCP Server Listening on port %d...\n", DHCP_SERVER_PORT);
 
+    memset(ip_pool, 0, sizeof(ip_pool));  // Zero before initializing
     initialize_ip_pool();
     
     while (1) {
@@ -135,30 +144,69 @@ void handle_dhcp_server() {
             print_hex(buffer, recv_len);
 
             struct dhcp_packet *dhcp = (struct dhcp_packet *) buffer;
-            if (ntohl(dhcp->magic_cookie) == DHCP_MAGIC_COOKIE) {
-                printf("Valid DHCP Packet\n");
-                // Check if it's a DISCOVER (Option 53, value 1)
-                for (int i = 0; i < 312; i++) {
-                    if (dhcp->options[i] == 53 && dhcp->options[i + 1] == 1 && dhcp->options[i + 2] == 1) {
+            if (ntohl(dhcp->magic_cookie) != DHCP_MAGIC_COOKIE) { // Need magic cookie to be correct Hard coded value
+                printf("Magic cookie doesn't match\n");
+                continue;
+            }
+
+            printf("Valid DHCP Packet\n");
+            // Check if it's a DISCOVER (Option 53, value 1)
+            /*
+                max length 312: https://networkengineering.stackexchange.com/questions/60597/dhcp-options-field
+                DHCP Header description: http://www.tcpipguide.com/free/t_DHCPOptionsOptionFormatandOptionOverloading-2.htm 
+            */
+            for (int i = 0; i < 312; i++) {
+                uint8_t opt_type = dhcp->options[i];
+                // Exit if we hit the end marker
+                if (opt_type == 0xFF) {
+                    break;
+                } 
+                if (opt_type == 0x00) { // ignore padding
+                    i++;
+                    continue;
+                }
+                uint8_t opt_len = dhcp->options[i + 1];
+                // // Validate option length to prevent overflow
+                // // We only need to worry about option lengths of 
+                // if (i + 2 + opt_len > 312) {
+                //     printf("Invalid option length: %d\n", opt_len);
+                //     break;
+                // }
+                // Check for DHCP Message Type (53) with length 1
+                if (opt_type == 53 && opt_len == 1) {
+                    uint8_t msg_type = dhcp->options[i + 2];
+                    if (msg_type == DHCP_DISCOVER) {
                         printf("Received DHCP DISCOVER\n");
-                        break;
                     }
+                    else if (msg_type == DHCP_REQUEST) {
+                        printf("Received DHCP REQUEST\n");
+                    }
+                    else if (msg_type == DHCP_OFFER) {
+                        printf("Received DHCP OFFER\n");
+                    }
+                    else if (msg_type == DHCP_ACK) {
+                        printf("Received DHCP ACK\n");
+                    }
+                    break;  // Exit after finding Message Type
                 }
+                
+                i += 2 + opt_len;  // Move to next option (Type + Len + Value)
             }
+
             
-            if (strncmp(buffer, "DHCPDISCOVER", 12) == 0) {
-                printf("DISCOVER\n");
-                char *offered_ip = assign_ip("FAKE-MAC-ADDRESS"); // Replace with real MAC extraction
-                if (offered_ip) {
-                    send_dhcp_offer(sockfd, &client_addr, offered_ip);
-                }
-            } else if (strncmp(buffer, "DHCPREQUEST", 11) == 0) {
-                printf("REQUEST");
-                char *assigned_ip = assign_ip("FAKE-MAC-ADDRESS"); // Replace with real MAC extraction
-                if (assigned_ip) {
-                    send_dhcp_ack(sockfd, &client_addr, assigned_ip);
-                }
-            }
+            // if (strncmp(buffer, "DHCPDISCOVER", 12) == 0) {
+            //     printf("DISCOVER\n");
+            //     char *offered_ip = assign_ip("FAKE-MAC-ADDRESS"); // Replace with real MAC extraction
+            //     if (offered_ip) {
+            //         send_dhcp_offer(sockfd, &client_addr, offered_ip);
+            //     }
+            // } else if (strncmp(buffer, "DHCPREQUEST", 11) == 0) {
+            //     printf("REQUEST");
+            //     char *assigned_ip = assign_ip("FAKE-MAC-ADDRESS"); // Replace with real MAC extraction
+            //     if (assigned_ip) {
+            //         send_dhcp_ack(sockfd, &client_addr, assigned_ip);
+            //     }
+            // }
         }
     }
 
