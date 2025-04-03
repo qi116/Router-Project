@@ -2,7 +2,7 @@
 
 // TODO - define globally shared variables
 uint16_t public_ip;
-nat_entry_t nat_table[ASSIGNABLE_ADDRESSES];
+nat_entry_t nat_table[NAT_TABLE_SIZE];
 
 // TODO - all locks
-pthread_rwlock_t nat_lock = PTHREAD_RWLOCK_INITIALIZER;
+// pthread_rwlock_t nat_lock = PTHREAD_RWLOCK_INITIALIZER;
