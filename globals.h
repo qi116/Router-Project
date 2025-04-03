@@ -13,6 +13,7 @@ Every entry in the every table from 1 to 255 will be mofifiable (we ignore 0 for
 
 */
 #define ASSIGNABLE_ADDRESSES 255 // amount of internal addresses we choose to assign for now
+#define NAT_TABLE_SIZE 512  // Different than above, because it is pairs of assignable addresses and ports
 
 
 typedef struct {
@@ -27,15 +28,23 @@ typedef struct {
     int curr_entry;
 } dhcp_t;
 
+typedef struct {
+    uint32_t int_ip;
+    uint16_t int_port;
+    uint16_t ext_port;
+} nat_entry_t;
+
 
 // TODO - include all possible globally shared variables
 extern uint16_t public_ip;                          // public ip address of the router
-extern nat_entry_t nat_table[ASSIGNABLE_ADDRESSES];      // NAT table
+extern ext_nat_lookup;
+extern int_nat_lookup;
+extern nat_entry_t nat_table[NAT_TABLE_SIZE];      // NAT table
                                                     // ARP table
                                                     // DHCP table
 
 // TODO - all possible mutex locks
 
-extern pthread_rwlock_t nat_lock;
+// extern pthread_rwlock_t nat_lock;
 
 #endif
