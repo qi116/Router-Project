@@ -81,11 +81,23 @@ char* assign_ip(const char *mac) {
     return NULL;  // No IP available
 }
 
-void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, const char *ip) {
+void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet) {
+
+    packet->op = 2; //Become BOOTREPLY to indicate it's from the server
+
+    // Assign an IP from the pool
+    // char *offered_ip = assign_ip(inet_ntoa(packet->chaddr)); 
+    // if (!offered_ip) {
+    //     printf("No available IPs\n");
+    //     return;
+    // }
+
+    // packet->yiaddr.s_addr = inet_addr(offered_ip); 
+
     char buffer[BUFFER_SIZE];
-    snprintf(buffer, BUFFER_SIZE, "DHCPOFFER %s", ip);
-    sendto(sockfd, buffer, strlen(buffer), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
-    printf("Sent: DHCPOFFER with IP %s\n", ip);
+    // snprintf(buffer, BUFFER_SIZE, "DHCPOFFER %s", ip);
+    // sendto(sockfd, buffer, strlen(buffer), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
+    // printf("Sent: DHCPOFFER with IP %s\n", ip);
 }
 
 void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip) {
@@ -177,6 +189,8 @@ void handle_dhcp_server() {
                     uint8_t msg_type = dhcp->options[i + 2];
                     if (msg_type == DHCP_DISCOVER) {
                         printf("Received DHCP DISCOVER\n");
+                        printf("From: %s cIP: %s yIP: %s sIP: %s\n", inet_ntoa(client_addr.sin_addr), inet_ntoa(dhcp->ciaddr), inet_ntoa(dhcp->yiaddr), inet_ntoa(dhcp->siaddr));
+                        
                     }
                     else if (msg_type == DHCP_REQUEST) {
                         printf("Received DHCP REQUEST\n");
