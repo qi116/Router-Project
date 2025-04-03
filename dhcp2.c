@@ -93,6 +93,7 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
     packet->flags = htons(0x8000); 
 
     // Assign an IP from the pool
+    // Need to convert to string because inet_ntoa accepts string not uint8_t array
     char mac_str[18]; // MAC address as a string (XX:XX:XX:XX:XX:XX)
     snprintf(mac_str, sizeof(mac_str), "%02X:%02X:%02X:%02X:%02X:%02X",
             packet->chaddr[0], packet->chaddr[1], packet->chaddr[2],
@@ -117,7 +118,14 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
 
     options[3] = 54;  // Server Identifier
     options[4] = 4;   // Length
-    *(uint32_t *)&options[5] = inet_addr("10.0.0.254"); // Server IP (temporary value since I didn't set one)
+
+    struct sockaddr_in server_ip;
+    socklen_t len = sizeof(server_ip);
+    getsockname(sockfd, (struct sockaddr *)&server_ip, &len);
+    uint32_t actual_server_ip = server_ip.sin_addr.s_addr;
+
+    *(uint32_t *)&options[5] = actual_server_ip;
+    // *(uint32_t *)&options[5] = inet_addr("10.0.0.254"); // Server IP (temporary value since I didn't set one)
 
     options[9] = 51;  // Lease Time
     options[10] = 4;
@@ -136,9 +144,12 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
     broadcast_addr.sin_port = htons(DHCP_CLIENT_PORT);
     broadcast_addr.sin_addr.s_addr = inet_addr("255.255.255.255");
 
+    int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr));
+
+    // client_addr->sin_port = htons(DHCP_CLIENT_PORT);
+    // int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
     // Send the modified packet
-    if (sendto(sockfd, packet, sizeof(*packet), 0, 
-           (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr)) < 0) {
+    if (send_out < 0) {
         perror("Error in sending DHCPOFFER");
     }
     else {
@@ -204,7 +215,7 @@ void handle_dhcp_server() {
         if (recv_len > 0) {
             buffer[recv_len] = '\0';
             printf("Received packet of length: %d\n", recv_len);
-            print_hex(buffer, recv_len);
+            // print_hex(buffer, recv_len);
 
             struct dhcp_packet *dhcp = (struct dhcp_packet *) buffer;
             if (ntohl(dhcp->magic_cookie) != DHCP_MAGIC_COOKIE) { // Need magic cookie to be correct Hard coded value
