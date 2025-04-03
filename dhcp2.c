@@ -146,7 +146,7 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
 
     int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr));
 
-    // client_addr->sin_port = htons(DHCP_CLIENT_PORT);
+    client_addr->sin_port = htons(DHCP_CLIENT_PORT);
     // int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
     // Send the modified packet
     if (send_out < 0) {
