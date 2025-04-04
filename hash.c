@@ -1,10 +1,10 @@
 #define CAPACITY 211
 
-typedef struct {
+typedef struct node {
     char *key;
     int table_index;
 
-    node_t *next;
+    struct node *next;
 } node_t;
 
 typedef struct {
@@ -22,12 +22,12 @@ int hash(char *key) {
     return (int) sum;
 }
 
-void init_map(hashmap_t *map) {
-    map->size = 0;
-    memset(map->arr, 0, sizeof(node_t) * CAPACITY);
+void init_int_lookup() {
+    int_lookup.size = 0;
+    memset(int_lookup.arr, 0, sizeof(node_t *) * CAPACITY);
 }
 
-void insert(char *key, int table_index) {
+void map_insert(char *key, int table_index) {
     int hash_key = hash(key);
     node_t *new_node = (node_t *) malloc(sizeof(node_t));
     if (new_node == 0) {
@@ -38,24 +38,46 @@ void insert(char *key, int table_index) {
     new_node->table_index = table_index;
     new_node->next = NULL;
  
-    // Bucket index is empty....no collision
-    if (int_lookup->arr[hash_key] == NULL) {
-        mp->arr[bucketIndex] = newNode;
+    if (int_lookup.arr[hash_key] == NULL) {
+        int_lookup.arr[hash_key] = new_node;
+    } else {
+        new_node->next = int_lookup.arr[hash_key];
+        int_lookup.arr[hash_key] = new_node;
     }
- 
-    // Collision
-    else {
- 
-        // Adding newNode at the head of
-        // linked list which is present
-        // at bucket index....insertion at
-        // head in linked list
-        newNode->next = mp->arr[bucketIndex];
-        mp->arr[bucketIndex] = newNode;
-    }
-    return;
 }
 
-void delete() {
+int map_search(char *key) {
+    int hash_key = hash(key);
+    node_t *list_head = int_lookup.arr[hash_key];
 
+    while (list_head != NULL) {
+        if (strncmp(list_head->key, key, 21) == 0) {
+            return list_head->table_index;
+        }
+        list_head = list_head->next;
+    }
+
+    // Error code -1 if key not found
+    return -1;
+}
+
+void map_delete(char *key) {
+    int hash_key = hash(key);
+    node_t *prev = NULL;
+    node_t *cur = int_lookup.arr[hash_key];
+
+    while (cur != NULL) {
+        if (strncmp(cur->key, key, 21) == 0) {
+            if (cur == int_lookup.arr[hash_key]) {
+                int_lookup.arr[hash_key] = cur->next;
+            } else {
+                prev->next = cur->next;
+            }
+
+            free(cur);
+            break;
+        }
+        prev = cur;
+        cur = cur->next;
+    }
 }
