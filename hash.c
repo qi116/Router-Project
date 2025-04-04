@@ -81,3 +81,42 @@ void map_delete(char *key) {
         cur = cur->next;
     }
 }
+
+void basic_hashmap_test() {
+    // Tests for hashmap
+    init_int_lookup();
+
+    printf("%d\n", map_search("127.0.0.1:43000"));
+    map_insert("127.0.0.1:43000", 27);
+    printf("%d\n", map_search("127.0.0.1:43000"));
+    map_delete("127.0.0.1:43000");
+    printf("%d\n", map_search("127.0.0.1:43000"));
+
+    char *test_keys[1000];
+
+    for (int i = 0; i < 1000; i++) {
+        test_keys[i] = (char *) malloc(30);
+        if (test_keys[i] == 0) {
+            perror("malloc");
+        }
+
+        sprintf(test_keys[i], "teststring%d", i);
+        map_insert(test_keys[i], i);
+    }
+
+    for (int i = 0; i < 1000; i++) {
+        if (map_search(test_keys[i]) != i) {
+            printf("Failed on create test %d\n", i);
+        }
+    }
+
+    for (int i = 0; i < 1000; i++) {
+        map_delete(test_keys[i]);
+    }
+
+    for (int i = 0; i < 1000; i++) {
+        if (map_search(test_keys[i]) != -1) {
+            printf("Failed on delete test %d\n", i);
+        }
+    }
+}
