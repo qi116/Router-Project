@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <sys/types.h>
+
 #include "hash.c"
 
 #define NAT_SIZE 200
@@ -30,5 +31,5 @@ void add_entry();
 void remove_entry();
 
 int main() {
-    
+    // basic_hashmap_tests();
 }
