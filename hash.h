@@ -15,7 +15,11 @@ typedef struct {
 
 int hash(char *key);
 void init_map(hashmap_t *map);
-void insert(char *key, int table_index);
-void delete();
+void init_int_lookup();
+void map_insert(char *key, int table_index);
+void map_search(char *key);
+void map_delete(char *key);
+void basic_hashmap_test();
+
 
 #endif
