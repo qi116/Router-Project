@@ -1,7 +1,7 @@
-#include "nat.h"
 #include "globals.h"
+#include "hash.h"
+#include "nat.h"
 #include "utils.h"
-
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +10,6 @@
 #include <ctype.h>
 #include <assert.h>
 #include <arpa/inet.h>
-#include <netinet/ip.h>
 
 #include <linux/if_ether.h>
 #include <net/if.h>

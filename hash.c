@@ -1,16 +1,6 @@
+#include "hash.h"
+
 #define CAPACITY 211
-
-typedef struct {
-    char *key;
-    int table_index;
-
-    node_t *next;
-} node_t;
-
-typedef struct {
-    int size;
-    node_t *arr[CAPACITY];
-} hashmap_t;
 
 extern hashmap_t int_lookup;
 
