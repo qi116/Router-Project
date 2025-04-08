@@ -31,5 +31,5 @@ void add_entry();
 void remove_entry();
 
 int main() {
-    // basic_hashmap_tests();
+    basic_hashmap_tests();
 }

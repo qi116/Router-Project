@@ -1,7 +1,5 @@
 #include "hash.h"
 
-#define CAPACITY 211
-
 extern hashmap_t int_lookup;
 
 int hash(char *key) {
@@ -12,12 +10,12 @@ int hash(char *key) {
     return (int) sum;
 }
 
-void init_int_lookup() {
-    int_lookup.size = 0;
-    memset(int_lookup.arr, 0, sizeof(node_t *) * CAPACITY);
+void init_map(hashmap_t *map) {
+    map->size = 0;
+    memset(map->arr, 0, sizeof(node_t *) * CAPACITY);
 }
 
-void map_insert(char *key, int table_index) {
+void map_insert(hashmap_t *map, char *key, int table_index) {
     int hash_key = hash(key);
     node_t *new_node = (node_t *) malloc(sizeof(node_t));
     if (new_node == 0) {
@@ -28,19 +26,20 @@ void map_insert(char *key, int table_index) {
     new_node->table_index = table_index;
     new_node->next = NULL;
  
-    if (int_lookup.arr[hash_key] == NULL) {
-        int_lookup.arr[hash_key] = new_node;
+    if (map->arr[hash_key] == NULL) {
+        map->arr[hash_key] = new_node;
     } else {
-        new_node->next = int_lookup.arr[hash_key];
-        int_lookup.arr[hash_key] = new_node;
+        new_node->next = map->arr[hash_key];
+        map->arr[hash_key] = new_node;
     }
 }
 
-int map_search(char *key) {
+int map_search(hashmap_t *map, char *key) {
     int hash_key = hash(key);
-    node_t *list_head = int_lookup.arr[hash_key];
+    node_t *list_head = map->arr[hash_key];
 
     while (list_head != NULL) {
+        // 21 because that's the length of longest "ip:port" "xxx.xxx.xxx.xxx:xxxxx"
         if (strncmp(list_head->key, key, 21) == 0) {
             return list_head->table_index;
         }
@@ -51,15 +50,16 @@ int map_search(char *key) {
     return -1;
 }
 
-void map_delete(char *key) {
+void map_delete(hashmap_t *map, char *key) {
     int hash_key = hash(key);
     node_t *prev = NULL;
-    node_t *cur = int_lookup.arr[hash_key];
+    node_t *cur = map->arr[hash_key];
 
     while (cur != NULL) {
+        // 21 because that's the length of longest "ip:port" "xxx.xxx.xxx.xxx:xxxxx"
         if (strncmp(cur->key, key, 21) == 0) {
-            if (cur == int_lookup.arr[hash_key]) {
-                int_lookup.arr[hash_key] = cur->next;
+            if (cur == map->arr[hash_key]) {
+                map->arr[hash_key] = cur->next;
             } else {
                 prev->next = cur->next;
             }
@@ -72,15 +72,17 @@ void map_delete(char *key) {
     }
 }
 
-void basic_hashmap_test() {
+void basic_hashmap_tests() {
     // Tests for hashmap
-    init_int_lookup();
+    hashmap_t testmap;
+    hashmap_t *map = &testmap;
+    init_map(map);
 
-    printf("%d\n", map_search("127.0.0.1:43000"));
-    map_insert("127.0.0.1:43000", 27);
-    printf("%d\n", map_search("127.0.0.1:43000"));
-    map_delete("127.0.0.1:43000");
-    printf("%d\n", map_search("127.0.0.1:43000"));
+    printf("%d\n", map_search(map, "127.0.0.1:43000"));
+    map_insert(map, "127.0.0.1:43000", 27);
+    printf("%d\n", map_search(map, "127.0.0.1:43000"));
+    map_delete(map, "127.0.0.1:43000");
+    printf("%d\n", map_search(map, "127.0.0.1:43000"));
 
     char *test_keys[1000];
 
@@ -91,21 +93,21 @@ void basic_hashmap_test() {
         }
 
         sprintf(test_keys[i], "teststring%d", i);
-        map_insert(test_keys[i], i);
+        map_insert(map, test_keys[i], i);
     }
 
     for (int i = 0; i < 1000; i++) {
-        if (map_search(test_keys[i]) != i) {
+        if (map_search(map, test_keys[i]) != i) {
             printf("Failed on create test %d\n", i);
         }
     }
 
     for (int i = 0; i < 1000; i++) {
-        map_delete(test_keys[i]);
+        map_delete(map, test_keys[i]);
     }
 
     for (int i = 0; i < 1000; i++) {
-        if (map_search(test_keys[i]) != -1) {
+        if (map_search(map, test_keys[i]) != -1) {
             printf("Failed on delete test %d\n", i);
         }
     }
