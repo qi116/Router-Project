@@ -37,14 +37,13 @@ typedef struct {
 
 // TODO - include all possible globally shared variables
 extern uint16_t public_ip;                          // public ip address of the router
-extern ext_nat_lookup;
-extern int_nat_lookup;
+extern hashmap_t ext_lookup;
+extern int int_lookup[];
 extern nat_entry_t nat_table[NAT_TABLE_SIZE];      // NAT table
                                                     // ARP table
                                                     // DHCP table
 
-// TODO - all possible mutex locks
-
-// extern pthread_rwlock_t nat_lock;
+// TODO - all possible mutex/rw locks
+extern pthread_rwlock_t nat_lock;
 
 #endif

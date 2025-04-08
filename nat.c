@@ -18,6 +18,13 @@
 #include <linux/udp.h>
 
 /**
+ * Computes the pseudo-header value
+ */
+int pseudo_header() {
+
+}
+
+/**
  * Reads a packet from the internet, obtain the source and destination IP addresses
  * 
  * 1) Ignore if not IPv4 Protocol
@@ -66,13 +73,43 @@ void incoming_nat(int insocket, int outsocket) {
         dest.sin_addr.s_addr = ip->daddr;
         
         // check if the destination IP address is the router address
-        if (dest.sin_addr == public_ip) {
+        if (ip->daddr == public_ip) {
+            // check the type of datagram (TCP, UDP, etc)
+            switch (ip->proto) {
+                case 6: // TCP
+                    tcphdr *tcp = (tcphdr *)((char *)ip + ip->ihl * 4);
+                    
+                    // TODO - convert external port to the internal IP address and internal port
+                    int table_index = int_lookup[tcp->dest];
+                    if (table_index > -1) {
+                        // TODO - check and get read lock before accessing NAT table 
+                        nat_entry_t nt = nat_table[table_index];
+                        // TODO - obtain the next MAC address from ARP request/table
+                        // TODO - compute the new checksum for IP header
+                        // TODO - compute the new checksum for TCP header
+                        // TODO - send the packet into the insocket
+                    }
+                    else {
+                        // TODO - ignore/delete packet
+                        return;
+                    }
+                    
+                    break;
+                case 17: // UDP
+                    break;
+                default:
+                    // TODO - find a way to deal with other proto types
+                    // NOTE - do we have to care about ICMP?
+            }
+
             // TODO - convert external port to the internal IP address and internal port
         } else {
             // ignore/discard the packet
+            return;
         }
     } else {
         // discard/ignore
+        return;
     }
 }
 
