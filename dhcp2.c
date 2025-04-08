@@ -161,79 +161,6 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
     }
 }
 
-void send_dhcp_ack2(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *request_packet) {
-    struct dhcp_packet ack_packet;
-    memset(&ack_packet, 0, sizeof(ack_packet));
-
-    ack_packet.op = 2; // BOOTREPLY
-    ack_packet.htype = 1;
-    ack_packet.hlen = 6;
-    ack_packet.hops = 0;
-    ack_packet.xid = request_packet->xid;
-    ack_packet.flags = request_packet->flags;
-    ack_packet.magic_cookie = htonl(DHCP_MAGIC_COOKIE);
-
-    // Copy MAC address
-    memcpy(ack_packet.chaddr, request_packet->chaddr, 16);
-
-    // Lookup MAC in pool
-    char mac_str[18];
-    snprintf(mac_str, sizeof(mac_str), "%02X:%02X:%02X:%02X:%02X:%02X",
-             request_packet->chaddr[0], request_packet->chaddr[1], request_packet->chaddr[2],
-             request_packet->chaddr[3], request_packet->chaddr[4], request_packet->chaddr[5]);
-
-    int table_index = map_search(&mac_to_ip_map, mac_str);
-    if (table_index == -1) {
-        printf("No lease found for MAC %s\n", mac_str);
-        return;
-    }
-
-    strcpy(mac_str, ip_pool[table_index].mac_addr); // just in case
-    ack_packet.yiaddr.s_addr = inet_addr(ip_pool[table_index].ip_addr);
-
-    // Get server IP
-    struct sockaddr_in server_ip;
-    socklen_t len = sizeof(server_ip);
-    getsockname(sockfd, (struct sockaddr *)&server_ip, &len);
-    uint32_t actual_server_ip = server_ip.sin_addr.s_addr;
-    ack_packet.siaddr.s_addr = actual_server_ip;
-
-    // DHCP Options
-    uint8_t *options = ack_packet.options;
-    options[0] = 53;  // DHCP Message Type
-    options[1] = 1;
-    options[2] = DHCP_ACK;
-
-    options[3] = 54;  // Server Identifier
-    options[4] = 4;
-    *(uint32_t *)&options[5] = actual_server_ip;
-
-    options[9] = 51;  // Lease Time
-    options[10] = 4;
-    *(uint32_t *)&options[11] = htonl(86400);
-
-    options[15] = 1; // Subnet Mask
-    options[16] = 4;
-    *(uint32_t *)&options[17] = inet_addr("255.255.255.0");
-
-    options[21] = 0xFF; // End
-
-    // Send to broadcast
-    struct sockaddr_in dest;
-    memset(&dest, 0, sizeof(dest));
-    dest.sin_family = AF_INET;
-    dest.sin_port = htons(DHCP_CLIENT_PORT);
-    dest.sin_addr.s_addr = inet_addr("255.255.255.255");
-
-    int sent = sendto(sockfd, &ack_packet, sizeof(ack_packet), 0, (struct sockaddr *)&dest, sizeof(dest));
-    if (sent < 0) {
-        perror("Failed to send DHCPACK");
-    } else {
-        printf("Sent DHCPACK to %s for MAC %s\n\n", ip_pool[table_index].ip_addr, mac_str);
-    }
-}
-
-
 void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet) {
     packet->op = 2; //Become BOOTREPLY to indicate it's from the server
     packet->htype = 1; // Ethernet
@@ -270,8 +197,8 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pack
         printf("No IP assigned to this MAC address\n");
         // return;
     }
-    struct lease_entry entry = ip_pool[table_index];
-    packet->yiaddr.s_addr = inet_addr(entry.ip_addr); 
+    // struct lease_entry entry = ip_pool[table_index];
+    // packet->yiaddr.s_addr = inet_addr(entry.ip_addr); 
 
     //packet->siaddr.saddr = ?? //also put this here when server IP is set.
 
@@ -441,7 +368,7 @@ void handle_dhcp_server() {
                         }
                         printf("requested: %s\n", requested_ip);
 
-                        send_dhcp_ack2(sockfd, &client_addr, dhcp);
+                        send_dhcp_ack(sockfd, &client_addr, dhcp);
                     }
                     
                     break;  // Exit after finding Message Type
