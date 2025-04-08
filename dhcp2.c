@@ -158,17 +158,36 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
     }
 }
 
-void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip, struct dhcp_packet *packet) {
+void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet) {
     packet->op = 2; //Become BOOTREPLY to indicate it's from the server
     packet->htype = 1; // Ethernet
     packet->hlen = 6; // MAC address length
     packet->hops = 0;
+    packet->magic_cookie = htonl(DHCP_MAGIC_COOKIE);
+    packet->ciaddr.s_addr = 0;
+    packet->giaddr.s_addr = 0;
 
     //Some of the above values might already be fine through the DHCPDISCOVER, but I didn't check
+    char *ip = ""; //TODO: Find the ip!!
+    struct in_addr requested_ip;
+    for (int i = 0; i < 255; ) {
+        uint8_t opt_type = packet->options[i];
+        if (opt_type == 0xFF) break;  // End marker
+        if (opt_type == 0x00) { i++; continue; } // Padding
+    
+        uint8_t opt_len = packet->options[i + 1];
+        if (opt_type == 50 && opt_len == 4) {
+            memcpy(&requested_ip.s_addr, &packet->options[i + 2], 4);
+            printf("Client requested IP: %s\n", inet_ntoa(requested_ip));
+        }
+        i += 2 + opt_len;
+    }
+    ip = inet_ntoa(requested_ip);
+    packet->yiaddr.s_addr = inet_addr(ip);
 
     // Set broadcast flag
     packet->flags = htons(0x8000); 
-    packet->yiaddr.s_addr = inet_addr(ip); 
+    // packet->yiaddr.s_addr = inet_addr(ip); 
     //packet->siaddr.saddr = ?? //also put this here when server IP is set.
 
     uint8_t *options = packet->options;
@@ -207,14 +226,12 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip, 
 
     int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr));
 
-    client_addr->sin_port = htons(DHCP_CLIENT_PORT);
-    // int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
     // Send the modified packet
     if (send_out < 0) {
         perror("Error in sending DHCPACK");
     }
     else {
-        printf("Sent: DHCPACK with IP %s\n", ip);
+        printf("Sent: DHCPACK with IP %s\n\n", ip);
     }
 }
 
@@ -329,28 +346,15 @@ void handle_dhcp_server() {
                                 break;
                             }
                         }
-                        printf("requested: %s", requested_ip);
+                        printf("requested: %s\n", requested_ip);
+
+                        send_dhcp_ack(sockfd, &client_addr, dhcp);
                     }
                     break;  // Exit after finding Message Type
                 }
                 
                 i += 2 + opt_len;  // Move to next option (Type + Len + Value)
             }
-
-            
-            // if (strncmp(buffer, "DHCPDISCOVER", 12) == 0) {
-            //     printf("DISCOVER\n");
-            //     char *offered_ip = assign_ip("FAKE-MAC-ADDRESS"); // Replace with real MAC extraction
-            //     if (offered_ip) {
-            //         send_dhcp_offer(sockfd, &client_addr, offered_ip);
-            //     }
-            // } else if (strncmp(buffer, "DHCPREQUEST", 11) == 0) {
-            //     printf("REQUEST");
-            //     char *assigned_ip = assign_ip("FAKE-MAC-ADDRESS"); // Replace with real MAC extraction
-            //     if (assigned_ip) {
-            //         send_dhcp_ack(sockfd, &client_addr, assigned_ip);
-            //     }
-            // }
         }
     }
 
