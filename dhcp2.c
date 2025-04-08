@@ -144,10 +144,11 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
     broadcast_addr.sin_port = htons(DHCP_CLIENT_PORT);
     broadcast_addr.sin_addr.s_addr = inet_addr("255.255.255.255");
 
+    //The correct one is the broadcast one!!!
     int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr));
 
     client_addr->sin_port = htons(DHCP_CLIENT_PORT);
-    // int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
+    //int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
     // Send the modified packet
     if (send_out < 0) {
         perror("Error in sending DHCPOFFER");
@@ -322,6 +323,7 @@ void handle_dhcp_server() {
                                 break;
                             }
                         }
+                        printf("requested: %s", requested_ip);
                     }
                     break;  // Exit after finding Message Type
                 }
