@@ -1,4 +1,8 @@
 #include "hash.h"
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <errno.h>
 
 int hash(char *key) {
     unsigned int sum = 0, prime = 31;

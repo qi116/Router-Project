@@ -8,6 +8,8 @@
 #include <errno.h>
 #include <ctype.h>
 #include <arpa/inet.h>
+#include "hash.h"
+#include <string.h>
 
 
 # define BROADCAST 1
@@ -51,6 +53,8 @@ struct lease_entry {
 struct lease_entry ip_pool[IP_POOL_SIZE];
 int next_available_ip = 0;
 
+hashmap_t mac_to_ip_map; // Hashmap to store MAC to IP mapping
+
 /* 
 Can change this to be a queue later
 */
@@ -68,7 +72,7 @@ void initialize_ip_pool() {
 /*
 Will be better when we use a queue
 */
-char* assign_ip(const char *mac) {
+char* assign_ip(char *mac) {
     for (int i = 0; i < IP_POOL_SIZE; i++) {
         if (strcmp(ip_pool[i].mac_addr, mac) == 0) {
             return ip_pool[i].ip_addr;  // Return existing lease
@@ -76,6 +80,7 @@ char* assign_ip(const char *mac) {
     }
     if (next_available_ip < IP_POOL_SIZE) {
         strcpy(ip_pool[next_available_ip].mac_addr, mac);
+        map_insert(&mac_to_ip_map, mac, next_available_ip);
         return ip_pool[next_available_ip++].ip_addr;
     }
     return NULL;  // No IP available
@@ -158,7 +163,7 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
     }
 }
 
-void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip, struct dhcp_packet *packet) {
+void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet) {
     packet->op = 2; //Become BOOTREPLY to indicate it's from the server
     packet->htype = 1; // Ethernet
     packet->hlen = 6; // MAC address length
@@ -168,7 +173,14 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip, 
 
     // Set broadcast flag
     packet->flags = htons(0x8000); 
-    packet->yiaddr.s_addr = inet_addr(ip); 
+    int table_index = map_search(&mac_to_ip_map, packet->chaddr);
+    if (table_index == -1) {
+        printf("No IP assigned to this MAC address\n");
+        return;
+    }
+    struct lease_entry entry = ip_pool[table_index];
+    packet->yiaddr.s_addr = inet_addr(entry.ip_addr); 
+
     //packet->siaddr.saddr = ?? //also put this here when server IP is set.
 
     uint8_t *options = packet->options;
@@ -186,7 +198,6 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip, 
     getsockname(sockfd, (struct sockaddr *)&server_ip, &len);
     uint32_t actual_server_ip = server_ip.sin_addr.s_addr;
     *(uint32_t *)&options[5] = actual_server_ip;
-    // *(uint32_t *)&options[5] = inet_addr("10.0.0.254"); // Server IP (temporary value since I didn't set one)
 
     options[9] = 51;  // Lease Time
     options[10] = 4;
@@ -208,13 +219,11 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip, 
     int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr));
 
     client_addr->sin_port = htons(DHCP_CLIENT_PORT);
-    // int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
-    // Send the modified packet
     if (send_out < 0) {
         perror("Error in sending DHCPACK");
     }
     else {
-        printf("Sent: DHCPACK with IP %s\n", ip);
+        printf("Sent: DHCPACK with IP %s\n", entry.ip_addr);
     }
 }
 
@@ -232,6 +241,7 @@ void print_mac_address(uint8_t *mac) {
 }
 
 void handle_dhcp_server() {
+
     int sockfd;
     struct sockaddr_in server_addr, client_addr;
     socklen_t client_len = sizeof(client_addr);
@@ -267,9 +277,14 @@ void handle_dhcp_server() {
     //printf("DHCP Server Listening on port %d...\n", DHCP_SERVER_PORT);
 
     memset(ip_pool, 0, sizeof(ip_pool));  // Zero before initializing
+
+    fflush(stdout);
+    init_map(&mac_to_ip_map); // Initialize the hashmap
     initialize_ip_pool();
     
     while (1) {
+        fflush(stdout);
+
         memset(buffer, 0, BUFFER_SIZE);
         int recv_len = recvfrom(sockfd, buffer, BUFFER_SIZE, 0, (struct sockaddr *)&client_addr, &client_len);
         if (recv_len > 0) {
@@ -318,19 +333,9 @@ void handle_dhcp_server() {
                     }
                     else if (msg_type == DHCP_REQUEST) {
                         printf("Received DHCP REQUEST\n");
-
-                        // Extract the requested IP (option 50)
-                        char requested_ip[16] = {0};
-                        for (int j = 0; j < 312; j++) {
-                            if (dhcp->options[j] == 50 && dhcp->options[j + 1] == 4) {
-                                struct in_addr req_ip;
-                                memcpy(&req_ip, &dhcp->options[j + 2], 4);
-                                strcpy(requested_ip, inet_ntoa(req_ip));
-                                break;
-                            }
-                        }
-                        printf("requested: %s", requested_ip);
+                        send_dhcp_ack(sockfd, &client_addr, dhcp);
                     }
+                    
                     break;  // Exit after finding Message Type
                 }
                 
@@ -358,6 +363,7 @@ void handle_dhcp_server() {
 }
 
 int main() {
+    printf("Starting DHCP Server...\n");
     handle_dhcp_server();
     return 0;
 }
