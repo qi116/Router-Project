@@ -244,9 +244,15 @@ void handle_dhcp_server() {
         exit(EXIT_FAILURE);
     }
 
+    //Try to bind to internal interface
+    const char *iface = "enp0s9";
+    if (setsockopt(sockfd, SOL_SOCKET, SO_BINDTODEVICE, iface, strlen(iface)) < 0) {
+        perror("Binding socket to device failed");
+    }
+
     int broadcast = 1;
     setsockopt(sockfd, SOL_SOCKET, SO_BROADCAST, &broadcast, sizeof(broadcast)); // allows socket to send broadcast messages
-    
+
     memset(&server_addr, 0, sizeof(server_addr));
     server_addr.sin_family = AF_INET;
     server_addr.sin_addr.s_addr = INADDR_ANY; // bind to all network interfaces (we need to change this later?)
