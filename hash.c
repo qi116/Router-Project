@@ -1,7 +1,5 @@
 #include "hash.h"
 
-extern hashmap_t int_lookup;
-
 int hash(char *key) {
     unsigned int sum = 0, prime = 31;
     for (int i = 0; i < strlen(key); i++) {
@@ -21,8 +19,13 @@ void map_insert(hashmap_t *map, char *key, int table_index) {
     if (new_node == 0) {
         perror("malloc");
     }
- 
-    new_node->key = key;
+    
+    new_node->key = (char *) malloc(strlen(key));
+    if (new_node->key == 0) {
+        perror("malloc");
+    }
+
+    strncpy(new_node->key, key, strlen(key));
     new_node->table_index = table_index;
     new_node->next = NULL;
  
@@ -39,8 +42,7 @@ int map_search(hashmap_t *map, char *key) {
     node_t *list_head = map->arr[hash_key];
 
     while (list_head != NULL) {
-        // 21 because that's the length of longest "ip:port" "xxx.xxx.xxx.xxx:xxxxx"
-        if (strncmp(list_head->key, key, 21) == 0) {
+        if (strncmp(list_head->key, key, strlen(list_head->key)) == 0) {
             return list_head->table_index;
         }
         list_head = list_head->next;
@@ -56,14 +58,14 @@ void map_delete(hashmap_t *map, char *key) {
     node_t *cur = map->arr[hash_key];
 
     while (cur != NULL) {
-        // 21 because that's the length of longest "ip:port" "xxx.xxx.xxx.xxx:xxxxx"
-        if (strncmp(cur->key, key, 21) == 0) {
+        if (strncmp(cur->key, key, strlen(cur->key)) == 0) {
             if (cur == map->arr[hash_key]) {
                 map->arr[hash_key] = cur->next;
             } else {
                 prev->next = cur->next;
             }
 
+            free(cur->key);
             free(cur);
             break;
         }
@@ -110,5 +112,9 @@ void basic_hashmap_tests() {
         if (map_search(map, test_keys[i]) != -1) {
             printf("Failed on delete test %d\n", i);
         }
+    }
+
+    for (int i = 0; i < 1000; i++) {
+        free(test_keys[i]);
     }
 }
