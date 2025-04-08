@@ -14,3 +14,6 @@ int ext_lookup[NAT_TABLE_SIZE];
 
 // TODO - all locks
 pthread_rwlock_t nat_lock = PTHREAD_RWLOCK_INITIALIZER;
+
+
+dhcp_t * dhcp_table;

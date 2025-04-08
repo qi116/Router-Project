@@ -5,45 +5,17 @@
 #include <stdint.h>
 #include <pthread.h>
 
-/* 
-For now we only use the first portion of the suffix of 10.0.0.0.x
-which can store. Ignoring the 0 address, this gives 1-255 we use for now
-I think it would be easier to just use an ID captured in a short to declare that this is what is belongs to.
-Every entry in the every table from 1 to 255 will be mofifiable (we ignore 0 for now)
-
-*/
-#define ASSIGNABLE_ADDRESSES 255 // amount of internal addresses we choose to assign for now
-#define NAT_TABLE_SIZE 512  // Different than above, because it is pairs of assignable addresses and ports
-
-
-typedef struct {
-    unsigned short ip_id;
-    uint8_t mac[8];
-    time_t lease_time; // may play with this variable later
-    pthread_mutex_t mutex;
-} dhcp_entry_t;
-
-typedef struct {
-    dhcp_entry_t addresses[ASSIGNABLE_ADDRESSES];
-    int curr_entry;
-} dhcp_t;
-
-typedef struct {
-    uint32_t int_ip;
-    uint16_t int_port;
-    uint16_t ext_port;
-} nat_entry_t;
-
+#define MAX_NAT_ENTRIES 65536
 
 // TODO - include all possible globally shared variables
 extern uint16_t public_ip;                          // public ip address of the router
-extern hashmap_t ext_lookup;
-extern int int_lookup[];
-extern nat_entry_t nat_table[NAT_TABLE_SIZE];      // NAT table
+extern nat_entry_t nat_table[MAX_NAT_ENTRIES];      // NAT table
                                                     // ARP table
                                                     // DHCP table
 
-// TODO - all possible mutex/rw locks
-extern pthread_rwlock_t nat_lock;
+// TODO - all possible mutex locks
+
+// extern pthread_rwlock_t nat_lock;
+// extern pthread_rwlock_t nat_lock;
 
 #endif

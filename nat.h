@@ -1,4 +1,5 @@
-// nat.h
+
+#include "utils.h"
 #ifndef NAT_H
 #define NAT_H
 
