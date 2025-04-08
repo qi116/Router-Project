@@ -13,6 +13,14 @@ typedef struct {
     // TODO - extra parameters if necessary
 } nat_entry_t;
 
+typedef struct {
+    uint32_t src;
+    uint32_t dest;
+    uint8_t zeroes;
+    uint8_t proto;
+    uint16_t protolen;
+} pseudo_header;
+
 void incoming_nat(int insocket, int outsocket);
 void outgoing_nat(int insocket, int outsocket);
 

@@ -1,6 +1,8 @@
 #include "globals.h"
 #include "hash.h"
 
+#include <pthread.h>
+
 // TODO - define globally shared variables
 
 // shared variables for hash table

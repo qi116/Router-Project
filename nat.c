@@ -10,6 +10,7 @@
 #include <ctype.h>
 #include <assert.h>
 #include <arpa/inet.h>
+#include <pthread.h>
 
 #include <linux/if_ether.h>
 #include <net/if.h>
@@ -18,10 +19,37 @@
 #include <linux/udp.h>
 
 /**
- * Computes the pseudo-header value
+ * Computes the new checksum value for tcp/udp, depending on the protocol type
  */
-int pseudo_header() {
+uint16_t transport_checksum(struct iphdr *ip, void *proto, int protocol) {
+    // create the pseudoheader
+    pseudo_header ph; 
+    ph.src = ip->saddr;
+    ph.dest = ip->daddr;
+    ph.zeroes = 0;
+    ph.proto = protocol;
 
+    int datagram_len;
+    int iphdr_len = ip->ihl * 4;
+    switch (protocol) {
+        case 6: // TCP
+            ph.protolen = ((struct tcphdr *)proto)->doff * 4; 
+            datagram_len = ntohs(ip->tot_len) - iphdr_len;
+            break;
+        case 17: // UDP
+            ph.protolen = ((struct udphdr *)proto)->len;
+            datagram_len = ntohs(((struct udphdr *) proto)->len);
+            break;
+        default:
+            perror("other protocol value given");
+    }
+    // append pseudoheader to the new buffer
+    uint8_t newbuffer[datagram_len + sizeof(pseudo_header)];
+    memcpy(newbuffer, &ph, sizeof(pseudo_header)); // appends the pseudoheader
+    memcpy(newbuffer + sizeof(pseudo_header), proto, datagram_len); // appends the tcp/udp datagram
+
+    // perform the internet checksum computation
+    return ones_complement_checksum(newbuffer, datagram_len + sizeof(pseudo_header));
 }
 
 /**
@@ -77,13 +105,16 @@ void incoming_nat(int insocket, int outsocket) {
             // check the type of datagram (TCP, UDP, etc)
             switch (ip->proto) {
                 case 6: // TCP
-                    tcphdr *tcp = (tcphdr *)((char *)ip + ip->ihl * 4);
+                    struct tcphdr *tcp = (struct tcphdr *)((char *)ip + ip->ihl * 4);
                     
                     // TODO - convert external port to the internal IP address and internal port
                     int table_index = int_lookup[tcp->dest];
                     if (table_index > -1) {
-                        // TODO - check and get read lock before accessing NAT table 
+                        // check and get read lock before accessing NAT table 
+                        pthread_rwlock_rdlock(&nat_lock);
+                        // TODO - add hashtable querying (new implementation)
                         nat_entry_t nt = nat_table[table_index];
+                        pthread_rwlock_unlock(&nat_lock);
                         // TODO - obtain the next MAC address from ARP request/table
                         // TODO - compute the new checksum for IP header
                         // TODO - compute the new checksum for TCP header
