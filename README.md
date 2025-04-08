@@ -21,6 +21,8 @@ interface
 protocols via a raw socket), you must set the interface to "UP" and assign an IP address
 ## Tasks
 - NAT box
+    - We plan to have 2 hash tables, one to hash the internal IP address and port (expressed as a concatenated string) to the index of the combined entry, and the other hashes the external port to the index of the combined entry
+        - We plan to use a rolling hash function to hash a string to an integer index. Additionally, our hash table uses chaining for collision handling. 
     - The thread labeled “outgoing NAT" repeatedly
         - Reads the next packet from a Wi-Fi host
         - Ignores any packet sent to the router itself
@@ -41,3 +43,5 @@ protocols via a raw socket), you must set the interface to "UP" and assign an IP
     - Be able to perform the following
         - Dump the NAT table on the router
         - TBC
+
+

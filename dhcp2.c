@@ -157,11 +157,64 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
     }
 }
 
-void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip) {
-    char buffer[BUFFER_SIZE];
-    snprintf(buffer, BUFFER_SIZE, "DHCPACK %s", ip);
-    sendto(sockfd, buffer, strlen(buffer), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
-    printf("Sent: DHCPACK with IP %s\n", ip);
+void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, const char *ip, struct dhcp_packet *packet) {
+    packet->op = 2; //Become BOOTREPLY to indicate it's from the server
+    packet->htype = 1; // Ethernet
+    packet->hlen = 6; // MAC address length
+    packet->hops = 0;
+
+    //Some of the above values might already be fine through the DHCPDISCOVER, but I didn't check
+
+    // Set broadcast flag
+    packet->flags = htons(0x8000); 
+    packet->yiaddr.s_addr = inet_addr(ip); 
+    //packet->siaddr.saddr = ?? //also put this here when server IP is set.
+
+    uint8_t *options = packet->options;
+    memset(options, 0, 255); // Clear existing options to prevent conflicts
+
+    options[0] = 53;  // DHCP Message Type
+    options[1] = 1;   // Length
+    options[2] = DHCP_ACK; // Set to DHCACK
+
+    options[3] = 54;  // Server Identifier
+    options[4] = 4;   // Length
+
+    struct sockaddr_in server_ip;
+    socklen_t len = sizeof(server_ip);
+    getsockname(sockfd, (struct sockaddr *)&server_ip, &len);
+    uint32_t actual_server_ip = server_ip.sin_addr.s_addr;
+    *(uint32_t *)&options[5] = actual_server_ip;
+    // *(uint32_t *)&options[5] = inet_addr("10.0.0.254"); // Server IP (temporary value since I didn't set one)
+
+    options[9] = 51;  // Lease Time
+    options[10] = 4;
+    *(uint32_t *)&options[11] = htonl(86400);  // Lease time (1 day)
+
+    options[15] = 1;   // Subnet Mask
+    options[16] = 4;
+    *(uint32_t *)&options[17] = inet_addr("255.255.255.0");
+
+    options[21] = 0xFF; // End option
+
+    // Set destination to broadcast
+    struct sockaddr_in broadcast_addr;
+    memset(&broadcast_addr, 0, sizeof(broadcast_addr));
+    broadcast_addr.sin_family = AF_INET;
+    broadcast_addr.sin_port = htons(DHCP_CLIENT_PORT);
+    broadcast_addr.sin_addr.s_addr = inet_addr("255.255.255.255");
+
+    int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr));
+
+    client_addr->sin_port = htons(DHCP_CLIENT_PORT);
+    // int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)client_addr, sizeof(*client_addr));
+    // Send the modified packet
+    if (send_out < 0) {
+        perror("Error in sending DHCPACK");
+    }
+    else {
+        printf("Sent: DHCPACK with IP %s\n", ip);
+    }
 }
 
 void print_hex(const char *buffer, int len) {
@@ -269,13 +322,6 @@ void handle_dhcp_server() {
                                 break;
                             }
                         }
-                        printf("Client is requesting IP: %s\n", requested_ip);
-                    }
-                    else if (msg_type == DHCP_OFFER) {
-                        printf("Received DHCP OFFER\n");
-                    }
-                    else if (msg_type == DHCP_ACK) {
-                        printf("Received DHCP ACK\n");
                     }
                     break;  // Exit after finding Message Type
                 }
