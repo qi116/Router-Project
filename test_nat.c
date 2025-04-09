@@ -37,9 +37,6 @@ uint16_t int_to_ext_translation(uint32_t, uint16_t);
 internal_t ext_to_int_translatiion(uint16_t);
 
 int main() {
-<<<<<<< HEAD
-    basic_hashmap_tests();
-=======
     // basic_hashmap_tests();
     init_globals();
 }
@@ -94,5 +91,4 @@ void add_entry(uint32_t int_ip, uint16_t int_port) {
     sprintf(&ext_key, "%d", entry->ext_port);
     map_insert(&int_lookup, int_key, entry->id);
     map_insert(&ext_lookup, ext_key, entry->id);
->>>>>>> 50135c1b7757be7d880ad3cb79d6af94367eccde
 }

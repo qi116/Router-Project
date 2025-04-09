@@ -88,7 +88,7 @@ void incoming_nat(int insocket, int outsocket) {
     struct ethhdr *eth = (struct ethhdr *) buff;
     // TODO - do we need to check if destination MAC address is the router? 
 
-    uint16_t proto = ntohs(eth->proto); 
+    uint16_t proto = ntohs(eth->h_proto); 
     if (proto == 0x0800) {
         // packet is indeed IPv4
         struct iphdr *ip = (struct iphdrr *) (buff + sizeof(struct ethhdr));
@@ -103,7 +103,7 @@ void incoming_nat(int insocket, int outsocket) {
         // check if the destination IP address is the router address
         if (ip->daddr == public_ip) {
             // check the type of datagram (TCP, UDP, etc)
-            switch (ip->proto) {
+            switch (ip->protocol) {
                 case 6: // TCP
                     struct tcphdr *tcp = (struct tcphdr *)((char *)ip + ip->ihl * 4);
                     
