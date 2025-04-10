@@ -171,4 +171,36 @@ void incoming_nat(int insocket, int outsocket) {
  */
 void outgoing_nat(int insocket, int outsocket) {
     // TODO 
+    char buff[1500];
+    struct sockaddr saddr;
+    socklen_t saddr_len = sizeof(saddr);
+
+    int len = recvfrom(insocket, buff, 1500, 0, &saddr, (socklen_t *)&saddr_len);
+    
+    if (len < 0) {
+        perror("recvfrom error");
+        exit(1);
+    }
+
+    struct ethhdr *eth = (struct ethhdr *) buff;
+    // TODO - do we need to check if destination MAC address is the router? 
+
+    uint16_t proto = ntohs(eth->h_proto); 
+    if (proto == 0x0800) {
+        // packet is indeed IPv4
+        struct iphdr *ip = (struct iphdrr *) (buff + sizeof(struct ethhdr));
+        
+        struct sockaddr_in source;
+        struct sockaddr_in dest;
+        memset(&source, 0, sizeof(source));
+        memset(&dest, 0, sizeof(dest));
+        source.sin_addr.s_addr = ip->saddr;
+        dest.sin_addr.s_addr = ip->daddr;
+        
+        // TODO - determines action based on the destination IP address
+        
+    } else {
+        // discard/ignore
+        return;
+    }
 }
