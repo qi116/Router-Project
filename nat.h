@@ -22,6 +22,7 @@ typedef struct {
     uint16_t protolen;
 } pseudo_header;
 
+uint16_t transport_checksum(struct iphdr *, void *, uint8_t);
 void incoming_nat(int insocket, int outsocket);
 void outgoing_nat(int insocket, int outsocket);
 

@@ -5,7 +5,13 @@
 #include <string.h>
 #include <sys/types.h>
 
-#include "hash.c"
+#include <net/if.h>
+#include <netinet/ip.h>
+#include <linux/tcp.h>
+#include <linux/udp.h>
+
+#include "hash.h"
+#include "nat.h"
 
 #define NAT_SIZE 200
 #define STARTING_PORT 50000
@@ -91,4 +97,43 @@ void add_entry(uint32_t int_ip, uint16_t int_port) {
     sprintf(&ext_key, "%d", entry->ext_port);
     map_insert(&int_lookup, int_key, entry->id);
     map_insert(&ext_lookup, ext_key, entry->id);
+}
+
+void test_transport_checksum() {
+    // Simulated IPv4 + UDP packet
+    uint8_t payload[] = "Hello";
+    size_t payload_len = strlen((char *)payload);
+
+    struct iphdr ip;
+    struct udphdr udp;
+
+    // IP Header (minimal)
+    memset(&ip, 0, sizeof(ip));
+    ip.version = 4;
+    ip.ihl = 5;
+    ip.tot_len = htons(sizeof(struct iphdr) + sizeof(struct udphdr) + payload_len);
+    ip.saddr = inet_addr("192.168.0.10");
+    ip.daddr = inet_addr("192.168.0.20");
+
+    // UDP Header
+    memset(&udp, 0, sizeof(udp));
+    udp.source = htons(12345);
+    udp.dest = htons(80);
+    udp.len = htons(sizeof(struct udphdr) + payload_len);
+    udp.check = 0;
+
+    // Combine UDP header + payload into a buffer
+    size_t udp_total_len = sizeof(struct udphdr) + payload_len;
+    uint8_t *udp_segment = malloc(udp_total_len);
+    memcpy(udp_segment, &udp, sizeof(struct udphdr));
+    memcpy(udp_segment + sizeof(struct udphdr), payload, payload_len);
+
+    // Compute checksum
+    uint16_t checksum = transport_checksum(&ip, udp_segment, IPPROTO_UDP);
+
+    printf("Computed UDP checksum: 0x%04x\n", checksum);
+
+    // Optional: assert or validate against known value
+    assert(checksum != 0xFFFF);  // Not an error
+    free(udp_segment);
 }

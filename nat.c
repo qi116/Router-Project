@@ -21,7 +21,7 @@
 /**
  * Computes the new checksum value for tcp/udp, depending on the protocol type
  */
-uint16_t transport_checksum(struct iphdr *ip, void *proto, int protocol) {
+uint16_t transport_checksum(struct iphdr *ip, void *proto, uint8_t protocol) {
     // create the pseudoheader
     pseudo_header ph; 
     ph.src = ip->saddr;
@@ -31,17 +31,20 @@ uint16_t transport_checksum(struct iphdr *ip, void *proto, int protocol) {
 
     int datagram_len;
     int iphdr_len = ip->ihl * 4;
+
+    // compute tcp/udp data packet length (including payload)
     switch (protocol) {
         case 6: // TCP
-            ph.protolen = ((struct tcphdr *)proto)->doff * 4; 
-            datagram_len = ntohs(ip->tot_len) - iphdr_len;
+            datagram_len = ntohs(ip->tot_len) - iphdr_len; // length of tcp datagram
+            ph.protolen = htons(datagram_len); 
             break;
         case 17: // UDP
-            ph.protolen = ((struct udphdr *)proto)->len;
             datagram_len = ntohs(((struct udphdr *) proto)->len);
+            ph.protolen = htons(datagram_len);
             break;
-        default:
+        default: // other invalid protocols
             perror("other protocol value given");
+            return 0xFFFF; // TODO - returns impossible value
     }
     // append pseudoheader to the new buffer
     uint8_t newbuffer[datagram_len + sizeof(pseudo_header)];
@@ -108,6 +111,9 @@ void incoming_nat(int insocket, int outsocket) {
                     struct tcphdr *tcp = (struct tcphdr *)((char *)ip + ip->ihl * 4);
                     
                     // TODO - convert external port to the internal IP address and internal port
+                    
+                    // TODO - update based on new hashtable behavior
+                    /*
                     int table_index = int_lookup[tcp->dest];
                     if (table_index > -1) {
                         // check and get read lock before accessing NAT table 
@@ -124,6 +130,7 @@ void incoming_nat(int insocket, int outsocket) {
                         // TODO - ignore/delete packet
                         return;
                     }
+                    */
                     
                     break;
                 case 17: // UDP
