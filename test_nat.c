@@ -39,7 +39,7 @@ int ext_port_counter;
 void init_globals();
 void add_entry(uint32_t, uint16_t);
 void remove_entry();
-uint16_t int_to_ext_translation(uint32_t, uint16_t);
+uint16_t int_to_ext_translation(internal_t);
 internal_t ext_to_int_translatiion(uint16_t);
 
 int main() {
@@ -58,20 +58,27 @@ void init_nat_table() {
 }
 
 void add_entry(uint32_t int_ip, uint16_t int_port) {
+    char int_key[30];
+    char ext_key[10];
+
     if (nat_entries == NAT_SIZE) {
         // handle eviction
+        perror("eviction not implemented");
     }
 
-    // linear search for now to find available index (can modify to stack later on)
+    // linear search for now to find available index (can modify to stack/queue later on)
     while (nat_table[nat_next_idx].active) {
         nat_next_idx = (nat_next_idx + 1) % NAT_SIZE;
     }
 
+    // linear search to find available port number (can modify to stack/queue later on)
+    sprintf(&ext_key, "%d", ext_port_counter);
     while (map_search(&ext_lookup, ext_port_counter) != -1) {
         ext_port_counter++;
         if (ext_port_counter == STARTING_PORT + PORT_RANGE) {
             ext_port_counter -= PORT_RANGE;
         }
+        sprintf(&ext_key, "%d", ext_port_counter);
     }
 
     nat_entry_t *entry = &(nat_table[nat_next_idx]);
@@ -91,8 +98,6 @@ void add_entry(uint32_t int_ip, uint16_t int_port) {
     }
 
     // Adding to lookups
-    char int_key[30];
-    char ext_key[10];
     sprintf(&int_key, "%d:%d", entry->internal.int_ip, entry->internal.int_port);
     sprintf(&ext_key, "%d", entry->ext_port);
     map_insert(&int_lookup, int_key, entry->id);
@@ -136,4 +141,24 @@ void test_transport_checksum() {
     // Optional: assert or validate against known value
     assert(checksum != 0xFFFF);  // Not an error
     free(udp_segment);
+}
+
+uint16_t int_to_ext_translation(internal_t int_ip_port) {
+    char int_key[30];
+    int table_idx;
+
+    sprintf(&int_key, "%d:%d", int_ip_port.int_ip, int_ip_port.int_port);
+    table_idx = map_search(&int_lookup, int_key);
+    
+    return nat_table[table_idx].ext_port;
+}
+
+internal_t ext_to_int_translatiion(uint16_t ext_port) {
+    char ext_key[10];
+    int table_idx;
+
+    sprintf(&ext_key, "%d", ext_port);
+    table_idx = map_search(&ext_lookup, ext_key);
+
+    return nat_table[table_idx].internal;
 }
