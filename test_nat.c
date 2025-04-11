@@ -36,7 +36,7 @@ hashmap_t int_lookup;
 hashmap_t ext_lookup;
 int ext_port_counter;
 
-void init_globals();
+void init_nat_table();
 void add_entry(uint32_t, uint16_t);
 void remove_entry();
 uint16_t int_to_ext_translation(internal_t);
@@ -44,7 +44,7 @@ internal_t ext_to_int_translatiion(uint16_t);
 
 int main() {
     // basic_hashmap_tests();
-    init_globals();
+    init_nat_table();
 }
 
 void init_nat_table() {
