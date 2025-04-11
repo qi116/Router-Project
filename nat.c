@@ -1,5 +1,6 @@
 #include "globals.h"
 #include "hash.h"
+#include "nat_table.h"
 #include "nat.h"
 #include "utils.h"
 
