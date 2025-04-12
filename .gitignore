@@ -5,6 +5,7 @@
 
 # executables
 *test_utils
+dhcp
 
 # Object files
 *.o
