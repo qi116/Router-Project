@@ -216,7 +216,7 @@ void outgoing_nat(int insocket, int outsocket) {
     }
 }
 
-void test_transport_checksum() {
+void test_udp_checksum() {
     // Simulated IPv4 + UDP packet
     uint8_t payload[] = "Hello";
     size_t payload_len = strlen((char *)payload);
@@ -225,12 +225,27 @@ void test_transport_checksum() {
     struct udphdr udp;
 
     // IP Header (minimal)
-    memset(&ip, 0, sizeof(ip));
+    memset(&ip, 0, 20);
     ip.version = 4;
     ip.ihl = 5;
+    ip.tos = 0;
+    ip.frag_off = 0;
+    ip.ttl = 0x28;
+    ip.check = 0;
+    ip.protocol = 0x11; //udp
+    
     ip.tot_len = htons(sizeof(struct iphdr) + sizeof(struct udphdr) + payload_len);
     ip.saddr = inet_addr("127.0.0.1");
     ip.daddr = inet_addr("127.0.0.1");
+
+    uint8_t *hdr = (uint8_t *)&ip;
+    for (int i = 0; i < 20; i++) {
+        printf("%02x ", hdr[i]);
+    }  
+
+    uint8_t ipbuf[sizeof(struct iphdr)];
+    memcpy(ipbuf, &ip, sizeof(struct iphdr));
+    uint16_t ip_checksum = ones_complement_checksum(ipbuf, sizeof(struct iphdr));
 
     // UDP Header
     memset(&udp, 0, sizeof(udp));
@@ -249,10 +264,12 @@ void test_transport_checksum() {
     uint16_t checksum = transport_checksum(&ip, udp_segment, IPPROTO_UDP);
 
     printf("Computed UDP checksum: 0x%04x\n", checksum);
+    printf("Computed IP checksum: 0x%04x\n", ip_checksum);
 
     // Optional: assert or validate against known value
     assert(checksum != 0xFFFF);  // Not an error
     assert(checksum == 0xad76);
+    assert(ip_checksum == 0x94ca);
     free(udp_segment);
 }
 
