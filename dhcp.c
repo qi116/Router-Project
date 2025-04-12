@@ -17,48 +17,12 @@
 #include "hash.h"
 #include <string.h>
 #include "globals.h"
+#include "dhcp.h"
 
-
-# define BROADCAST 1
-#define DHCP_SERVER_PORT 67
-#define DHCP_CLIENT_PORT 68
-#define BUFFER_SIZE 1024
-
-
-
-#define DHCP_DISCOVER 1
-#define DHCP_OFFER 2
-#define DHCP_REQUEST 3
-#define DHCP_DECLINE 4
-#define DHCP_ACK 5
-#define DHCP_NAK 6
-
-#define DHCP_MAGIC_COOKIE 0x63825363
-
-/* 
-Describes the DHCP payload. Same structure across all DHCP messages. Exclusive to this file
-*/
-struct dhcp_packet{
-    uint8_t op, htype, hlen, hops;
-    uint32_t xid;
-    uint16_t secs, flags;
-    struct in_addr ciaddr; // Client IP Address
-    struct in_addr yiaddr; //  Your IP Address
-    struct in_addr siaddr; // Server IP Address
-    struct in_addr giaddr; // Gateway IP Address
-    uint8_t chaddr[16];  // Client hardware MAC Address
-    uint8_t sname[64];  // Optional server host name (null-terminated)
-    uint8_t file[128];  // Boot file name (null-terminated)
-    uint32_t magic_cookie;  // Unique identifier: Should be 0x63825363
-    unsigned char options[255]; 
-    // The options field is variable length, and google says max lenght is 255
-};
 
 int next_available_ip = 0;
 
 hashmap_t mac_to_ip_map; // Hashmap to store MAC to IP mapping
-
-
 
 /*
 Will be better when we use a queue
@@ -309,7 +273,7 @@ void print_mac_address(uint8_t *mac) {
            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 }
 
-void handle_dhcp_server() {
+void *handle_dhcp_server(void *arg) {
 
     int sockfd;
     struct sockaddr_in server_addr, client_addr;
@@ -430,10 +394,5 @@ void handle_dhcp_server() {
     }
 
     close(sockfd);
-}
-
-int main() {
-    printf("Starting DHCP Server...\n");
-    handle_dhcp_server();
-    return 0;
+    pthread_exit(NULL); 
 }
