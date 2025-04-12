@@ -25,34 +25,13 @@
 #include <ctype.h>
 #include <limits.h>
 #include <pthread.h>
+#include "dhcp.h"
+
 
 
 int main(int argc, char *argv[]) {
-    const int MAX_SIZE = 65507;
     int	rawsock;		/* socket descriptior			*/
 	char	ch;		/* Character to print			*/
-
-	switch (argc) {
-	    case 1:
-		break;
-	    case 2:
-		port = argv[1];
-		break;
-	    default:
-		fprintf(stderr, "use is  udrecv [port]\n");
-		exit(1);
-	}
-
-
-	unsigned short port_num = (unsigned short)atoi(port);
-  	unsigned int port_num_int = (unsigned int)atoi(port);
-	if (port_num_int > USHRT_MAX || strlen(port) > 5) {
-		printf("Invalid port number\n");
-		exit(1);
-	}
-
-	printf("Using  port %s\n\n", port);
-
 
 	/* Allocate a raw socket */
     //rawsock = socket(0, SOCK_RAW, 0);
@@ -98,6 +77,11 @@ int main(int argc, char *argv[]) {
     // Add nat outgoing server function 
 
     printf("DHCP server \n");
+    if (pthread_create(&dhcp_server, NULL, handle_dhcp_server, (void*)1) != 0) { // Create thread 1
+        printf("Error creating thread 1\n");
+        exit(1);
+    }
+    pthread_join(dhcp_server, NULL);
     // Add dhcp server function
     
 }
