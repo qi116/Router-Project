@@ -16,17 +16,15 @@
 #include <arpa/inet.h>
 #include "hash.h"
 #include <string.h>
+#include "globals.h"
 
 
 # define BROADCAST 1
 #define DHCP_SERVER_PORT 67
 #define DHCP_CLIENT_PORT 68
 #define BUFFER_SIZE 1024
-#define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
-#define IP_POOL_SIZE 10 //can increase this later
-#define BUFFER_SIZE 1024
-#define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
-#define IP_POOL_SIZE 10 //can increase this later
+
+
 
 #define DHCP_DISCOVER 1
 #define DHCP_OFFER 2
@@ -56,29 +54,11 @@ struct dhcp_packet{
     // The options field is variable length, and google says max lenght is 255
 };
 
-struct lease_entry {
-    char mac_addr[18];
-    char ip_addr[16];
-};
-
-struct lease_entry ip_pool[IP_POOL_SIZE];
 int next_available_ip = 0;
 
 hashmap_t mac_to_ip_map; // Hashmap to store MAC to IP mapping
 
-/* 
-Can change this to be a queue later
-*/
-void initialize_ip_pool() {
-    struct in_addr base_ip;
-    inet_aton(IP_POOL_START, &base_ip); //starting ip converted to binary form and put into base_ip
-    for (int i = 0; i < IP_POOL_SIZE; i++) {
-        struct in_addr new_ip;
-        new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i); // initial IP address incremented by i 
-        strcpy(ip_pool[i].ip_addr, inet_ntoa(new_ip)); // converts to a human readable string
-        ip_pool[i].mac_addr[0] = '\0';  // Mark as unused
-    }
-}
+
 
 /*
 Will be better when we use a queue

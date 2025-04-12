@@ -7,6 +7,8 @@
 
 #define MAX_NAT_ENTRIES 65536
 
+
+
 // TODO - include all possible globally shared variables
 extern uint16_t public_ip;                          // public ip address of the router
 extern nat_entry_t nat_table[MAX_NAT_ENTRIES];      // NAT table
@@ -17,5 +19,16 @@ extern nat_entry_t nat_table[MAX_NAT_ENTRIES];      // NAT table
 
 // extern pthread_rwlock_t nat_lock;
 // extern pthread_rwlock_t nat_lock;
+
+#define IP_POOL_SIZE 10 //can increase this later
+#define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
+
+struct lease_entry {
+    char mac_addr[18];
+    char ip_addr[16];
+};
+
+extern struct lease_entry ip_pool[IP_POOL_SIZE];
+extern void initialize_ip_pool();
 
 #endif
