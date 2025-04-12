@@ -36,13 +36,14 @@ uint16_t transport_checksum(struct iphdr *ip, void *proto, uint8_t protocol) {
     // compute tcp/udp data packet length (including payload)
     switch (protocol) {
         case TCP: // TCP
-            // set the checksum to 0
-            struct tcphdr *tcp = (struct tcphdr *)proto;
-            tcp->check = 0;
-
             // obtain the length of the TCP datagram
             datagram_len = ntohs(ip->tot_len) - iphdr_len; // length of tcp datagram
             ph.protolen = htons(datagram_len); 
+
+            // set the checksum to 0
+            struct tcphdr *tcp = (struct tcphdr *)proto;
+            // memcpy(tcp, proto, datagram_len);
+            tcp->check = 0;
             break;
         case UDP: // UDP
             // set the checksum to 0 before computation
@@ -239,20 +240,14 @@ void test_udp_checksum() {
     ip.daddr = inet_addr("127.0.0.1");
 
     uint8_t *hdr = (uint8_t *)&ip;
-    for (int i = 0; i < 20; i++) {
-        printf("%02x ", hdr[i]);
-    }  
-
-    uint8_t ipbuf[sizeof(struct iphdr)];
-    memcpy(ipbuf, &ip, sizeof(struct iphdr));
-    uint16_t ip_checksum = ones_complement_checksum(ipbuf, sizeof(struct iphdr));
+    uint16_t ip_checksum = ones_complement_checksum(&ip, sizeof(struct iphdr));
 
     // UDP Header
     memset(&udp, 0, sizeof(udp));
     udp.source = htons(12345);
     udp.dest = htons(80);
     udp.len = htons(sizeof(struct udphdr) + payload_len);
-    udp.check = 0;
+    udp.check = 69;
 
     // Combine UDP header + payload into a buffer
     size_t udp_total_len = sizeof(struct udphdr) + payload_len;
@@ -273,6 +268,56 @@ void test_udp_checksum() {
     free(udp_segment);
 }
 
+void test_tcp_checksum() {
+    const char *payload = "HelloTCP";
+    size_t payload_len = strlen(payload);
+
+    struct iphdr ip;
+    struct tcphdr tcp;
+
+    // Build minimal IPv4 header
+    memset(&ip, 0, sizeof(ip));
+    ip.version = 4;
+    ip.ihl = 5;
+    ip.tot_len = htons(sizeof(struct iphdr) + sizeof(struct tcphdr) + payload_len);
+    ip.protocol = 0x06;
+    ip.ttl = 0x40;
+    ip.saddr = inet_addr("192.168.0.1");
+    ip.daddr = inet_addr("192.168.0.2");
+    ip.check = 0;
+
+    // Build TCP header
+    memset(&tcp, 0, sizeof(tcp));
+    tcp.source = htons(1234);
+    tcp.dest = htons(80);
+    tcp.seq = htonl(1);
+    tcp.doff = sizeof(struct tcphdr) / 4;  // header length in 32-bit words
+    tcp.syn = 1;  // Simulate a SYN packet
+    tcp.window = htons(64240);
+    tcp.check = 0;
+
+    uint8_t *hdr = (uint8_t *)&tcp;
+
+    // Allocate and copy TCP header + payload
+    size_t tcp_seg_len = sizeof(struct tcphdr) + payload_len;
+    uint8_t *tcp_segment = malloc(tcp_seg_len);
+    memcpy(tcp_segment, &tcp, sizeof(struct tcphdr));
+    memcpy(tcp_segment + sizeof(struct tcphdr), payload, payload_len);
+
+    // Compute TCP checksum
+    uint16_t checksum = transport_checksum(&ip, tcp_segment, IPPROTO_TCP);
+
+    printf("Computed TCP checksum: 0x%04x\n", checksum);
+
+    // Optionally set it into the header for a full packet
+    ((struct tcphdr *)tcp_segment)->check = checksum;
+
+    assert(checksum == 0xc6fc);
+    // Clean up
+    free(tcp_segment);
+}
+
 int main() {
-    test_transport_checksum();
+    test_udp_checksum();
+    test_tcp_checksum();
 }
