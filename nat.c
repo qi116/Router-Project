@@ -1,4 +1,4 @@
-#include "globals.h"
+// #include "globals.h"
 #include "hash.h"
 #include "nat_table.h"
 #include "nat.h"
@@ -35,12 +35,22 @@ uint16_t transport_checksum(struct iphdr *ip, void *proto, uint8_t protocol) {
 
     // compute tcp/udp data packet length (including payload)
     switch (protocol) {
-        case 6: // TCP
+        case TCP: // TCP
+            // set the checksum to 0
+            struct tcphdr *tcp = (struct tcphdr *)proto;
+            tcp->check = 0;
+
+            // obtain the length of the TCP datagram
             datagram_len = ntohs(ip->tot_len) - iphdr_len; // length of tcp datagram
             ph.protolen = htons(datagram_len); 
             break;
-        case 17: // UDP
-            datagram_len = ntohs(((struct udphdr *) proto)->len);
+        case UDP: // UDP
+            // set the checksum to 0 before computation
+            struct udphdr *udp = (struct udphdr *)proto;
+            udp->check = 0;
+
+            // obtain the length of the UDP datagram
+            datagram_len = ntohs(udp->len);
             ph.protolen = htons(datagram_len);
             break;
         default: // other invalid protocols
@@ -95,7 +105,7 @@ void incoming_nat(int insocket, int outsocket) {
     uint16_t proto = ntohs(eth->h_proto); 
     if (proto == 0x0800) {
         // packet is indeed IPv4
-        struct iphdr *ip = (struct iphdrr *) (buff + sizeof(struct ethhdr));
+        struct iphdr *ip = (struct iphdr *) (buff + sizeof(struct ethhdr));
         
         struct sockaddr_in source;
         struct sockaddr_in dest;
@@ -105,7 +115,7 @@ void incoming_nat(int insocket, int outsocket) {
         dest.sin_addr.s_addr = ip->daddr;
         
         // check if the destination IP address is the router address
-        if (ip->daddr == public_ip) {
+        if (ip->daddr == 69) {
             // check the type of datagram (TCP, UDP, etc)
             switch (ip->protocol) {
                 case 6: // TCP
@@ -189,7 +199,7 @@ void outgoing_nat(int insocket, int outsocket) {
     uint16_t proto = ntohs(eth->h_proto); 
     if (proto == 0x0800) {
         // packet is indeed IPv4
-        struct iphdr *ip = (struct iphdrr *) (buff + sizeof(struct ethhdr));
+        struct iphdr *ip = (struct iphdr *) (buff + sizeof(struct ethhdr));
         
         struct sockaddr_in source;
         struct sockaddr_in dest;
@@ -204,4 +214,48 @@ void outgoing_nat(int insocket, int outsocket) {
         // discard/ignore
         return;
     }
+}
+
+void test_transport_checksum() {
+    // Simulated IPv4 + UDP packet
+    uint8_t payload[] = "Hello";
+    size_t payload_len = strlen((char *)payload);
+
+    struct iphdr ip;
+    struct udphdr udp;
+
+    // IP Header (minimal)
+    memset(&ip, 0, sizeof(ip));
+    ip.version = 4;
+    ip.ihl = 5;
+    ip.tot_len = htons(sizeof(struct iphdr) + sizeof(struct udphdr) + payload_len);
+    ip.saddr = inet_addr("127.0.0.1");
+    ip.daddr = inet_addr("127.0.0.1");
+
+    // UDP Header
+    memset(&udp, 0, sizeof(udp));
+    udp.source = htons(12345);
+    udp.dest = htons(80);
+    udp.len = htons(sizeof(struct udphdr) + payload_len);
+    udp.check = 0;
+
+    // Combine UDP header + payload into a buffer
+    size_t udp_total_len = sizeof(struct udphdr) + payload_len;
+    uint8_t *udp_segment = malloc(udp_total_len);
+    memcpy(udp_segment, &udp, sizeof(struct udphdr));
+    memcpy(udp_segment + sizeof(struct udphdr), payload, payload_len);
+
+    // Compute checksum
+    uint16_t checksum = transport_checksum(&ip, udp_segment, IPPROTO_UDP);
+
+    printf("Computed UDP checksum: 0x%04x\n", checksum);
+
+    // Optional: assert or validate against known value
+    assert(checksum != 0xFFFF);  // Not an error
+    assert(checksum == 0xad76);
+    free(udp_segment);
+}
+
+int main() {
+    test_transport_checksum();
 }

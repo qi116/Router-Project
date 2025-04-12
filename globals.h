@@ -1,7 +1,8 @@
 #ifndef GLOBALS_H
 #define GLOBALS_H
 
-#include "nat.h"
+#include "nat_table.h"
+
 #include <stdint.h>
 #include <pthread.h>
 

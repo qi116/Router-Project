@@ -1,8 +1,9 @@
-#ifndef NAT_H
-#define NAT_H
+#ifndef NAT_TABLE_H
+#define NAT_TABLE_H
 
 #include "hash.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <time.h>
 
@@ -10,7 +11,7 @@
 #define STARTING_PORT 50000
 #define PORT_RANGE 10000
 
-enum transport_proto { TCP, UDP };
+enum transport_proto { TCP=6, UDP=17};
 
 typedef struct {
     uint32_t int_ip;
