@@ -15,13 +15,12 @@
 
 #include "hash.h"
 #include "nat_table.h"
-// #include "globals.h"
+#include "globals.h"
 
-nat_entry_t nat_table[NAT_SIZE];
 int nat_entries;
 int nat_next_idx;
-hashmap_t int_lookup;
-hashmap_t ext_lookup;
+// hashmap_t int_lookup;
+// hashmap_t ext_lookup;
 int ext_port_counter;
 
 int main() {

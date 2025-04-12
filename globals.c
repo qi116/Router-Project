@@ -11,9 +11,10 @@
 // TODO - define globally shared variables
 
 // shared variables for hash table
-uint16_t public_ip;
-nat_entry_t nat_table[MAX_NAT_ENTRIES];
-
+uint32_t public_ip;
+uint32_t subnet_mask; 
+// nat_entry_t nat_table[MAX_NAT_ENTRIES];
+nat_entry_t nat_table[NAT_SIZE];
 hashmap_t int_lookup;
 int ext_lookup[MAX_NAT_ENTRIES];
 

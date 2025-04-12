@@ -8,13 +8,14 @@
 
 #define MAX_NAT_ENTRIES 65536
 
-
-
 // TODO - include all possible globally shared variables
-extern uint16_t public_ip;                          // public ip address of the router
-extern nat_entry_t nat_table[MAX_NAT_ENTRIES];      // NAT table
+extern uint32_t public_ip;                          // public ip address of the router
+extern uint32_t subnet_mask;
+extern nat_entry_t nat_table[];      // NAT table
                                                     // ARP table
                                                     // DHCP table
+extern hashmap_t int_lookup;
+extern int ext_lookup[];
 
 // TODO - all possible mutex locks
 

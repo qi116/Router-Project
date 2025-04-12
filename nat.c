@@ -1,4 +1,5 @@
-// #include "globals.h"
+// nat.c
+#include "globals.h"
 #include "hash.h"
 #include "nat_table.h"
 #include "nat.h"
@@ -68,6 +69,14 @@ uint16_t transport_checksum(struct iphdr *ip, void *proto, uint8_t protocol) {
 }
 
 /**
+ * Check if the destination address is in the internal network
+ * Relies on the global ip address (of router) and the subnet mask
+ */
+bool isDestInternal(uint32_t ip) {
+    return (ip & subnet_mask) == (public_ip & subnet_mask);
+}
+
+/**
  * Reads a packet from the internet, obtain the source and destination IP addresses
  * 
  * 1) Ignore if not IPv4 Protocol
@@ -116,10 +125,14 @@ void incoming_nat(int insocket, int outsocket) {
         dest.sin_addr.s_addr = ip->daddr;
         
         // check if the destination IP address is the router address
-        if (ip->daddr == 69) {
+        if (ip->daddr == public_ip) {
+            // packet to be sent to host in internal network
+
+            // TODO - check if the "port" is being used by any host (hashtable lookup)
+
             // check the type of datagram (TCP, UDP, etc)
             switch (ip->protocol) {
-                case 6: // TCP
+                case TCP: // TCP
                     struct tcphdr *tcp = (struct tcphdr *)((char *)ip + ip->ihl * 4);
                     
                     // TODO - convert external port to the internal IP address and internal port
@@ -128,12 +141,9 @@ void incoming_nat(int insocket, int outsocket) {
                     /*
                     int table_index = int_lookup[tcp->dest];
                     if (table_index > -1) {
-                        // check and get read lock before accessing NAT table 
-                        pthread_rwlock_rdlock(&nat_lock);
                         // TODO - add hashtable querying (new implementation)
                         nat_entry_t nt = nat_table[table_index];
-                        pthread_rwlock_unlock(&nat_lock);
-                        // TODO - obtain the next MAC address from ARP request/table
+                        // TODO - obtain the next MAC address from ARP request/table (do later)
                         // TODO - compute the new checksum for IP header
                         // TODO - compute the new checksum for TCP header
                         // TODO - send the packet into the insocket
@@ -145,7 +155,7 @@ void incoming_nat(int insocket, int outsocket) {
                     */
                     
                     break;
-                case 17: // UDP
+                case UDP: // UDP
                     break;
                 default:
                     // TODO - find a way to deal with other proto types
@@ -154,7 +164,7 @@ void incoming_nat(int insocket, int outsocket) {
 
             // TODO - convert external port to the internal IP address and internal port
         } else {
-            // ignore/discard the packet
+            // TODO - send back to outsocket (destination may be in a different network)
             return;
         }
     } else {
@@ -209,8 +219,25 @@ void outgoing_nat(int insocket, int outsocket) {
         source.sin_addr.s_addr = ip->saddr;
         dest.sin_addr.s_addr = ip->daddr;
         
-        // TODO - determines action based on the destination IP address
-        
+        // determines action based on the destination IP address
+        // check if the destination is in the internal network (insocket)
+        if (isDestInternal(ip->daddr)) {
+            // TODO - send to insocket
+
+        }
+        else {
+            // send to internet (outsocket)
+        }
+        // TODO - else, send the packet to the Internet (outsocket)
+        // TODO - check if the internal IP + port is in NAT table
+        // TODO - if not, add a new entry to NAT table
+        // TODO - translate internal IP and port to external port
+        // TODO - replace the source IP with public IP
+        // TODO - replace the source port with translated port
+
+        // TODO - recompute the ip checksum and transport checksum
+
+        // TODO - send the packet to the outsocket
     } else {
         // discard/ignore
         return;
