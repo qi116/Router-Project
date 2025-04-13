@@ -298,6 +298,8 @@ void outgoing_nat(int insocket, int outsocket) {
                 default:
                     // TODO - ICMP and other protocols
             }
+            // display the packet
+
             // TODO - send the packet to the outsocket
             send(outsocket, buff, 1500, 0);
         }
@@ -305,6 +307,144 @@ void outgoing_nat(int insocket, int outsocket) {
         // discard/ignore
         return;
     }
+}
+
+/**
+ * Prints the ethernet, IP, transport, and first 20 bytes of the payload (based on previous labs)
+ * 
+ * Takes the entire ethernet frame, and the total length of the frame
+ */
+void display_packet(uint8_t *buff, int data_len) {
+    struct ethhdr *p = (struct ethhdr *) buff;
+        printf("dst=%.2X:%.2X:%.2X:%.2X:%.2X:%.2X\t", 
+                p->h_dest[0], p->h_dest[1], p->h_dest[2], p->h_dest[3], p->h_dest[4], p->h_dest[5]);
+    
+        printf("src=%.2X:%.2X:%.2X:%.2X:%.2X:%.2X\t", 
+                p->h_source[0], p->h_source[1], p->h_source[2], p->h_source[3], p->h_source[4], p->h_source[5]);
+    
+        uint16_t proto = ntohs(p->h_proto);
+        // printf("%.4x\n", p->proto);
+        // printf("%.4X\n", proto);
+    
+        switch (proto) {
+            case 0x0800:
+                printf("type=%.4X (%s)\n", proto, "IPv4");
+
+                // TODO - add ip header analysis
+                struct iphdr* ip = (struct iphdr *) (buff + sizeof(struct ethhdr));
+
+                // unsigned char *src_ip = (unsigned char *) &ip->saddr;
+                // unsigned char *dst_ip = (unsigned char *) &ip->daddr;
+                char *transport;
+                switch (ip->protocol) {
+                    case 6:
+                        transport = "TCP";
+                        break;
+                    case 17:
+                        transport = "UDP";
+                        break;
+                    default:
+                        transport = NULL;
+                }
+                // print the source address
+                struct sockaddr_in source;
+                struct sockaddr_in dest;
+                memset(&source, 0, sizeof(source));
+                memset(&dest, 0, sizeof(dest));
+                source.sin_addr.s_addr = ip->saddr;
+                dest.sin_addr.s_addr = ip->daddr;
+                printf("IP: src=%s\t", inet_ntoa(source.sin_addr));
+                // printf("IP: src=%02X:%02X:%02X:%02X:%02X:%02X  ", 
+                    // src_ip[0], src_ip[1], src_ip[2], src_ip[3], 0x00, 0x00);
+                // print the dest address
+                printf("dst=%s\t", inet_ntoa(dest.sin_addr));
+                // printf("dst=%02X:%02X:%02X:%02X:%02X:%02X  ", 
+                //     dst_ip[0], dst_ip[1], dst_ip[2], dst_ip[3], 0x00, 0x00);
+                // prints the transport protocol
+                if (transport) {
+                    printf("type=%s\n", transport);
+                }
+                else {
+                    printf("type=%d\n", ip->protocol);
+                }
+
+                // TODO - TCP header analysis
+                if (ip->protocol == 6) {
+                    struct tcphdr * tcp = (struct tcphdr *) (buff + sizeof(struct ethhdr) + ip->ihl * 4);
+                    printf("TCP:\tsrc_port=%d\tdst_port=%d\t",
+                        ntohs(tcp->source), ntohs(tcp->dest));
+                    // TODO - print the flags
+                    char flags[25] = "";
+                    int len = 0;
+
+                    if (tcp->syn) len += snprintf(flags + len, sizeof(flags) - len, "SYN,");
+                    if (tcp->fin) len += snprintf(flags + len, sizeof(flags) - len, "FIN,");
+                    if (tcp->ack) len += snprintf(flags + len, sizeof(flags) - len, "ACK,");
+                    if (tcp->rst) len += snprintf(flags + len, sizeof(flags) - len, "RST,");
+                    if (tcp->urg) len += snprintf(flags + len, sizeof(flags) - len, "URG,");
+                    if (tcp->psh) len += snprintf(flags + len, sizeof(flags) - len, "PSH,");
+
+                    // Remove the last comma if at least one flag was added
+                    if (len > 0) {
+                        flags[len - 1] = '\0';  // Replace last comma with null terminator
+                    }
+                   
+                    printf("Flags=%s\tpay="); 
+                    // print the payload
+                    unsigned char *payload = (unsigned char *)tcp + tcp->doff * 4;
+                    
+                    len = ntohs(ip->tot_len) - ip->ihl * 4 - tcp->doff * 4;
+                    if (len > 20) len = 20; 
+
+                    for (int i = 0; i < len; i++) {
+                        if (isprint(payload[i])) {  // If printable, print as character
+                            printf("%c ", payload[i]);
+                        } else {  // Otherwise, print as hex
+                            printf("%02X ", payload[i]);
+                        }
+                    }
+                    printf("\n");
+                }
+
+                // TODO - UDP header analysis
+                else if (ip->protocol == 17) {
+                    struct udphdr * udp = (struct udphdr *) (buff + sizeof(struct ethhdr) + ip->ihl * 4);
+                    printf("UDP:\tsrc_port=%d\tdst_port=%d\tlength=%d\tpay=",
+                        ntohs(udp->source), ntohs(udp->dest), ntohs(udp->len));
+                    // print the payload
+                    unsigned char *payload = (unsigned char *)udp + sizeof(struct udphdr);
+                    int udplen = ntohs(udp->len) - sizeof(struct udphdr);
+                    if (udplen > 20) udplen = 20;
+                    for (int i = 0; i < udplen; i++) {
+                        if (isprint(payload[i])) {  // If printable, print as character
+                            printf("%c ", payload[i]);
+                        } else {  // Otherwise, print as hex
+                            printf("%02X ", payload[i]);
+                        }
+                    }
+                    printf("\n");
+                }
+
+                break;
+            case 0x0806:
+                printf("type=%.4X (%s)\n", proto, "ARP");
+                break;
+            case 0x86DD:
+                printf("type=%.4X (%s)\n", proto, "IPv6");
+                break;
+            case 0x8100:
+                printf("type=%.4X (%s)\n", proto, "VLAN");
+                break;
+            case 0x8847:
+                printf("type=%.4X (%s)\n", proto, "MPLS");
+                break;
+            case 0x8864:
+                printf("type=%.4X (%s)\n", proto, "PPPoE");
+                break;
+            default:
+                perror("Unknown network type");
+                exit(1);
+        }
 }
 
 void ip_to_mac_test() {
