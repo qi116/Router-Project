@@ -227,17 +227,18 @@ void outgoing_nat(int insocket, int outsocket) {
         }
         else {
             // send to internet (outsocket)
+
+            // TODO - else, send the packet to the Internet (outsocket)
+            // TODO - check if the internal IP + port is in NAT table
+            // TODO - if not, add a new entry to NAT table
+            // TODO - translate internal IP and port to external port
+            // TODO - replace the source IP with public IP
+            // TODO - replace the source port with translated port
+
+            // TODO - recompute the ip checksum and transport checksum
+
+            // TODO - send the packet to the outsocket
         }
-        // TODO - else, send the packet to the Internet (outsocket)
-        // TODO - check if the internal IP + port is in NAT table
-        // TODO - if not, add a new entry to NAT table
-        // TODO - translate internal IP and port to external port
-        // TODO - replace the source IP with public IP
-        // TODO - replace the source port with translated port
-
-        // TODO - recompute the ip checksum and transport checksum
-
-        // TODO - send the packet to the outsocket
     } else {
         // discard/ignore
         return;
