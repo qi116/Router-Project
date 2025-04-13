@@ -237,24 +237,29 @@ void outgoing_nat(int insocket, int outsocket) {
         
         // determines action based on the destination IP address
         // check if the destination is in the internal network (insocket)
-        if (isDestInternal(ip->daddr)) {
+        if (isDestInternal(ntohl(ip->daddr))) {
             // TODO - send to insocket
 
         }
         else {
             // send to internet (outsocket)
-            // TODO - check if the internal IP + port is in NAT table
+            // fill the source and destination MAC addresses 
+            memcpy(eth->h_source, eth->h_dest, 6);
+            // destination (default gateway) is stored in index 0 of translation table
+            ip_to_mac(eth->h_dest, inet_addr(IP_POOL_START));
+
+            // check if the internal IP + port is in NAT table
             internal_t internal_ip;
-            internal_ip.int_ip = ip->saddr;
+            internal_ip.int_ip = ntohl(ip->saddr);
             switch (ip->protocol) {
                 case IPPROTO_TCP:
                     struct tcphdr *tcp = (struct tcphdr *)((char *)ip+ip->ihl*4);
-                    internal_ip.int_port = tcp->source;
+                    internal_ip.int_port = ntohs(tcp->source);
                     break;
 
                 case IPPROTO_UDP:
                     struct udphdr *udp = (struct udphdr *)((char *)ip+ip->ihl*4);
-                    internal_ip.int_port = udp->source;
+                    internal_ip.int_port = ntohs(udp->source);
                     break;
                 default:
                     // TODO - ICMP, and other protocols
@@ -262,12 +267,12 @@ void outgoing_nat(int insocket, int outsocket) {
             // gets the external port, and adds entry to nat table if it doesn't exist
             uint16_t ext_port = int_to_ext_translation(internal_ip);
             // replace the source IP with public IP
-            ip->saddr = public_ip;
+            ip->saddr = htonl(public_ip);
             // TODO - replace the source port with translated port
             switch (ip->protocol) {
                 case IPPROTO_TCP:
                     struct tcphdr *tcp = (struct tcphdr *)((char *)ip+ip->ihl*4);
-                    tcp->source = ext_port;
+                    tcp->source = htons(ext_port);
 
                     // recompute the ip checksum and transport checksum
                     ip->check = 0;
@@ -281,7 +286,7 @@ void outgoing_nat(int insocket, int outsocket) {
 
                 case IPPROTO_UDP:
                     struct udphdr *udp = (struct udphdr *)((char *)ip+ip->ihl*4);
-                    udp->source = ext_port;
+                    udp->source = htons(ext_port);
 
                     // recompute the ip checksum and transport checksum
                     ip->check = 0;
@@ -294,6 +299,7 @@ void outgoing_nat(int insocket, int outsocket) {
                     // TODO - ICMP and other protocols
             }
             // TODO - send the packet to the outsocket
+            send(outsocket, buff, 1500, 0);
         }
     } else {
         // discard/ignore
