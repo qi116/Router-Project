@@ -11,7 +11,7 @@
 #define STARTING_PORT 50000
 #define PORT_RANGE 10000
 
-enum transport_proto { TCP=6, UDP=17};
+enum transport_proto { TCP=6, UDP=17 };
 
 typedef struct {
     uint32_t int_ip;

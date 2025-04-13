@@ -15,7 +15,7 @@ extern nat_entry_t nat_table[];      // NAT table
                                                     // ARP table
                                                     // DHCP table
 extern hashmap_t int_lookup;
-extern int ext_lookup[];
+extern hashmap_t ext_lookup;
 
 // TODO - all possible mutex locks
 

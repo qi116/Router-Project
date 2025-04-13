@@ -106,8 +106,6 @@ int add_entry(uint32_t int_ip, uint16_t int_port) {
     }
 
     // adding to lookups
-    // sprintf(int_key, "%d:%d", entry->internal.int_ip, entry->internal.int_port);
-    // sprintf(ext_key, "%d", entry->ext_port);
     map_insert(&int_lookup, int_key, entry->id);
     map_insert(&ext_lookup, ext_key, entry->id);
     
