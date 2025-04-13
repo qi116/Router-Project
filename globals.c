@@ -21,6 +21,8 @@ hashmap_t ext_lookup;
 // TODO - all locks
 // pthread_rwlock_t nat_lock = PTHREAD_RWLOCK_INITIALIZER;
 
+int next_available_ip = 0;
+
 void initialize_ip_pool() {
     struct in_addr base_ip;
     inet_aton(IP_POOL_START, &base_ip); //starting ip converted to binary form and put into base_ip
@@ -30,6 +32,7 @@ void initialize_ip_pool() {
         strcpy(ip_pool[i].ip_addr, inet_ntoa(new_ip)); // converts to a human readable string
         ip_pool[i].mac_addr[0] = '\0';  // Mark as unused
     }
+    next_available_ip += 1; // Ensures we start with 10.0.0.1 first
 }
 
 struct lease_entry ip_pool[IP_POOL_SIZE];

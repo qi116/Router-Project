@@ -23,7 +23,9 @@ extern hashmap_t ext_lookup;
 // extern pthread_rwlock_t nat_lock;
 
 #define IP_POOL_SIZE 10 //can increase this later
-#define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
+#define IP_POOL_START "10.0.0.0" //first address. then add 1 till done
+extern int next_available_ip;
+
 
 struct lease_entry {
     char mac_addr[18];

@@ -20,7 +20,6 @@
 #include "dhcp.h"
 
 
-int next_available_ip = 0;
 
 hashmap_t mac_to_ip_map; // Hashmap to store MAC to IP mapping
 
