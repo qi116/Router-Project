@@ -227,16 +227,56 @@ void outgoing_nat(int insocket, int outsocket) {
         }
         else {
             // send to internet (outsocket)
-
-            // TODO - else, send the packet to the Internet (outsocket)
             // TODO - check if the internal IP + port is in NAT table
-            // TODO - if not, add a new entry to NAT table
-            // TODO - translate internal IP and port to external port
-            // TODO - replace the source IP with public IP
+            internal_t internal_ip;
+            internal_ip.int_ip = ip->saddr;
+            switch (ip->protocol) {
+                case IPPROTO_TCP:
+                    struct tcphdr *tcp = (struct tcphdr *)((char *)ip+ip->ihl*4);
+                    internal_ip.int_port = tcp->source;
+                    break;
+
+                case IPPROTO_UDP:
+                    struct udphdr *udp = (struct udphdr *)((char *)ip+ip->ihl*4);
+                    internal_ip.int_port = udp->source;
+                    break;
+                default:
+                    // TODO - ICMP, and other protocols
+            }
+            // gets the external port, and adds entry to nat table if it doesn't exist
+            uint16_t ext_port = int_to_ext_translation(internal_ip);
+            // replace the source IP with public IP
+            ip->saddr = public_ip;
             // TODO - replace the source port with translated port
+            switch (ip->protocol) {
+                case IPPROTO_TCP:
+                    struct tcphdr *tcp = (struct tcphdr *)((char *)ip+ip->ihl*4);
+                    tcp->source = ext_port;
 
-            // TODO - recompute the ip checksum and transport checksum
+                    // recompute the ip checksum and transport checksum
+                    ip->check = 0;
+                    ip->check = ones_complement_checksum(ip, ip->ihl * 4);
 
+                    tcp->check = 0;
+                    tcp->check = transport_checksum(ip, tcp, IPPROTO_TCP);
+
+                    // TODO - send the packet to the outsocket
+                    break;
+
+                case IPPROTO_UDP:
+                    struct udphdr *udp = (struct udphdr *)((char *)ip+ip->ihl*4);
+                    udp->source = ext_port;
+
+                    // recompute the ip checksum and transport checksum
+                    ip->check = 0;
+                    ip->check = ones_complement_checksum(ip, ip->ihl * 4);
+
+                    tcp->check = 0;
+                    tcp->check = transport_checksum(ip, udp, IPPROTO_UDP);
+                    break;
+                default:
+                    // TODO - ICMP and other protocols
+            }
             // TODO - send the packet to the outsocket
         }
     } else {
