@@ -25,6 +25,10 @@
 #include <ctype.h>
 #include <limits.h>
 #include <pthread.h>
+
+
+
+void management_cli();
 #include "dhcp.h"
 
 
@@ -32,6 +36,7 @@
 int main(int argc, char *argv[]) {
     int	rawsock;		/* socket descriptior			*/
 	char	ch;		/* Character to print			*/
+
 
 	/* Allocate a raw socket */
     //rawsock = socket(0, SOCK_RAW, 0);
@@ -66,9 +71,6 @@ int main(int argc, char *argv[]) {
     pthread_t dhcp_server;
 
     printf("Starting up router \n");
-    printf("Management application \n");
-    // Add management application function that takes saddr as argument
-
 
     printf("Nat incoming server \n");
     // Add nat incoming server function that takes saddr
@@ -83,6 +85,30 @@ int main(int argc, char *argv[]) {
     }
     pthread_join(dhcp_server, NULL);
     // Add dhcp server function
+
+    printf("Management application \n");
+    // Add management application function
+    management_cli();
     
+}
+
+void management_cli() {
+    char q[128];
+    puts("Management application - Type 'exit' to exit");
+    while (1) {
+        printf("> ");
+        if (!fgets(q, sizeof(q), stdin)) break;  // Handle EOF (Ctrl+D)
+        
+        q[strcspn(q, "\n")] = 0;
+        
+        // Convert to lowercase safely
+        for (int i = 0; q[i]; i++) {
+            q[i] = tolower(q[i]);
+        }
+
+        if (q[0] == '\0') continue;
+        if (strstr(q, "exit")) { puts("Goodbye"); return; }
+        else puts("I don't understand. Type 'help'");
+    }
 }
 
