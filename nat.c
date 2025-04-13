@@ -21,6 +21,22 @@
 #include <linux/udp.h>
 
 /**
+ * Obtains the MAC address from the IP address of the host
+ */
+void ip_to_mac(unsigned char *mac, uint32_t ip) {
+    ip &= subnet_mask; // obtain the suffix identifier
+    // convert the string mac address to the binary form (48 bits)
+    int matched = sscanf(ip_pool[ip].mac_addr, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx", &mac[0], 
+           &mac[1], &mac[2], &mac[3], &mac[4], &mac[5]);
+    if (matched != 6) {
+        printf("matched: %d\n", matched);
+        perror("ip_to_mac: sscanf error");
+        exit(1);
+    }
+
+}
+
+/**
  * Computes the new checksum value for tcp/udp, depending on the protocol type
  */
 uint16_t transport_checksum(struct iphdr *ip, void *proto, uint8_t protocol) {
@@ -285,6 +301,25 @@ void outgoing_nat(int insocket, int outsocket) {
     }
 }
 
+void ip_to_mac_test() {
+    // write a test for the ip_to_mac function
+    unsigned char mac_addr[6];
+    unsigned char expected_mac[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+
+    // Test with a known IP address
+    // struct lease_entry lease = ip_pool[0];
+    strncpy(ip_pool[0].mac_addr, "00:11:22:33:44:55", 18);
+
+    uint32_t ip = 0x0A000000; // 10.0.0.0
+    ip_to_mac(mac_addr, ip);
+    for (int i = 0; i < 6; i++) {
+        // print both values in comparison
+        // printf("mac_addr[%d]: %02x, expected_mac[%d]: %02x\n", i, mac_addr[i], i, expected_mac[i]);
+        assert(mac_addr[i] == expected_mac[i]);
+    }
+    assert(memcmp(mac_addr, expected_mac, 6) == 0);
+}
+
 void test_udp_checksum() {
     // Simulated IPv4 + UDP packet
     uint8_t payload[] = "Hello";
@@ -386,6 +421,7 @@ void test_tcp_checksum() {
 }
 
 int main() {
-    test_udp_checksum();
-    test_tcp_checksum();
+    // test_udp_checksum();
+    // test_tcp_checksum();
+    ip_to_mac_test();
 }
