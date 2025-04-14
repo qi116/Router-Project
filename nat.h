@@ -18,5 +18,6 @@ uint16_t transport_checksum(struct iphdr *, void *, uint8_t);
 bool isDestInternal(uint32_t ip);
 void incoming_nat(int insocket, int outsocket);
 void outgoing_nat(int insocket, int outsocket);
+void display_packet(uint8_t *, int);
 
 #endif // nat.h
