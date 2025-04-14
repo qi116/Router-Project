@@ -162,7 +162,9 @@ internal_t ext_to_int_translation(uint16_t ext_port) {
 
     if (table_idx == -1) {
         // if no entry, oh well
-        internal_t error = { 0, 0 };
+        internal_t error;
+        error.int_ip = 0;
+        error.int_port = 0;
         return error;
     }
 

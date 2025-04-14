@@ -10,6 +10,7 @@
 
 // TODO - include all possible globally shared variables
 extern uint32_t public_ip;                          // public ip address of the router
+extern uint32_t internal_ip;
 extern uint32_t subnet_mask;
 extern nat_entry_t nat_table[];      // NAT table
                                                     // ARP table
