@@ -11,7 +11,7 @@
 // TODO - define globally shared variables
 
 // shared variables for hash table
-uint32_t public_ip;
+uint32_t public_ip; // TODO - update with public ip of router
 uint32_t internal_ip = 0x0a000001;
 uint32_t subnet_mask = 0x000F;      // suffix set to last octet (/8)
 // nat_entry_t nat_table[MAX_NAT_ENTRIES];

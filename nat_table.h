@@ -2,45 +2,51 @@
 #define NAT_TABLE_H
 
 #include "hash.h"
+#include "queue.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 #include <time.h>
 
+#define STARTING_PORT_ID 49152
+// Ensure PORT_ID_RANGE & NAT_SIZE <= MAX_QUEUE
+#define PORT_ID_RANGE 1024
 #define NAT_SIZE 200
-#define STARTING_PORT 50000
-#define PORT_RANGE 10000
-
-enum transport_proto { TCP=6, UDP=17 };
 
 typedef struct {
-    uint32_t int_ip;
-    uint16_t int_port;
-} internal_t;
+    uint32_t ip;
+    uint16_t port_id;
+} ip_port_id_t;
 
 typedef struct {
-    int id;
     bool active;
-    internal_t internal;
-    uint16_t ext_port;
-    enum transport_proto proto;
-    time_t last_update;
+    uint8_t proto;
+    ip_port_id_t internal;
+    ip_port_id_t nat;
+    ip_port_id_t external;
 } nat_entry_t;
 
-extern nat_entry_t nat_table[NAT_SIZE];
-extern int nat_entries;
-extern int nat_next_idx;
-extern hashmap_t int_lookup;
-extern hashmap_t ext_lookup;
-extern int ext_port_counter;
+typedef struct {
+    nat_entry_t table[NAT_SIZE];
+    hashmap_t int_lookup;
+    hashmap_t nat_lookup;
+    queue_t next_table_idx;
+    queue_t next_nat_port_id;
+    int total_entries;
+    int active_entries;
+} nat_table_t;
 
-void internal_to_key(char *, uint32_t, uint16_t);
-void init_nat_table();
-void dump_nat_table();
-int add_entry(uint32_t, uint16_t);
-void remove_entry(uint32_t, uint16_t);
-uint16_t int_to_ext_translation(internal_t);
-internal_t ext_to_int_translation(uint16_t);
+extern nat_table_t udp_table;
+extern nat_table_t tcp_table;
+extern nat_table_t icmp_table;
+
+void ip_port_id_to_key(char *, ip_port_id_t);
+void init_nat_table(nat_table_t *);
+void dump_nat_table(nat_table_t *);
+int add_entry(nat_table_t *, uint8_t, ip_port_id_t);
+int remove_entry(nat_table_t *, ip_port_id_t);
+ip_port_id_t int_to_ext_translation(nat_table_t *, ip_port_id_t);
+ip_port_id_t ext_to_int_translation(nat_table_t *, ip_port_id_t);
 void test_nat_table();
 
 #endif
