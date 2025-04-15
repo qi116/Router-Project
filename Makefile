@@ -1,5 +1,6 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -Werror -g
+
 SRC = utils.c
 TEST_SRC = tests/test_utils.c
 OBJ_DIR = obj
@@ -7,7 +8,10 @@ OBJ = $(OBJ_DIR)/utils.o
 TEST_OBJ = $(OBJ_DIR)/test_utils.o
 TEST_EXEC = $(TEST_SRC:.c=)  # Keeps the same name as the source file
 
-all: $(TEST_EXEC)
+MAIN_SRC = main.c dhcp.c hash.c globals.c
+MAIN_EXEC = main
+
+all: $(TEST_EXEC) $(MAIN_EXEC)
 
 # Ensure obj directory exists
 $(OBJ_DIR):
@@ -25,7 +29,11 @@ $(TEST_OBJ): $(TEST_SRC) | $(OBJ_DIR)
 $(TEST_EXEC): $(TEST_OBJ) $(OBJ)
 	$(CC) $(CFLAGS) -o $@ $^
 
+# Compile main executable
+$(MAIN_EXEC): $(MAIN_SRC)
+	$(CC) $(CFLAGS) -o $@ $^
+
 clean:
-	rm -rf $(OBJ_DIR) $(TEST_EXEC)
+	rm -rf $(OBJ_DIR) $(TEST_EXEC) $(MAIN_EXEC)
 
 .PHONY: all clean

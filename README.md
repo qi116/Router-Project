@@ -1,10 +1,5 @@
 # CS536 Wireless Router Project
 CS 53600 wireless router project
-## Setup
-- For the current state of router, need to run these commands:
-- Assuming enp0s9 is internal interface:
-- sudo ifconfig enp0s9 10.0.2.16 (This ip address is arbitrary, but the one we are using for now)
-- sudo ip route add 255.255.255.255 dev enp0s9 (This sets the default path of broadcast to enp0s9)
 ## Goals
 - Connects to the Internet (e.g., to an ISP’s modem)
 - Also acts as a Wi-Fi access point and offers Internet service to one or more hosts
