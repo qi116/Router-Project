@@ -32,6 +32,13 @@ void ip_port_id_to_key(char *buff, ip_port_id_t ip_port_id) {
 }
 
 /**
+ * Helper function to check if two ip_port_id_t's are equal
+ */
+bool ip_port_id_equal(ip_port_id_t a, ip_port_id_t b) {
+
+}
+
+/**
  * Initalizes or resets a nat_table_t
  */
 void init_nat_table(nat_table_t *nat_table) {
@@ -99,7 +106,7 @@ void dump_nat_table(nat_table_t *nat_table) {
  * 
  * Returns index in table when added, -1 if table is full
  */
-int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t external, ip_port_id_t internal) {
+int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external) {
     int table_idx;
     uint16_t nat_port_id;
     char int_key[30];
@@ -169,7 +176,7 @@ void remove_entry(nat_table_t *nat_table, ip_port_id_t internal) {
 
     // find entry in NAT table
     internal_to_key(int_key, internal);
-    table_idx = map_search(&int_lookup, int_key);
+    table_idx = map_search(&nat_table->int_lookup, int_key);
 
     if (table_idx == -1) {
         // entry could not be found, return -1
@@ -198,24 +205,35 @@ void remove_entry(nat_table_t *nat_table, ip_port_id_t internal) {
 /**
  * Translates internal ip_port_id_t to NATed ip_port_id_t
  * Creates new entry if entry did not exist
- * Will overwrite old entry's external if same source but different destination (will keep NATed port_id)
+ * Will update old entry's external if same source but different destination (will keep NATed port_id)
  * 
  * If valid entry, translate and return ip_port_id_t of entry
  * If error, return ip_port_id_t where ip & port_id == 0 (table full)
  */
-ip_port_id_t outgoing_translation(nat_table_t *nat_table, ip_port_id_t internal, ip_port_id_t external) {
+ip_port_id_t outgoing_translation(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external) {
     char int_key[30];
     int table_idx;
 
-    internal_to_key(int_key, int_ip_port.int_ip, int_ip_port.int_port);
-    table_idx = map_search(&int_lookup, int_key);
+    // find entry in NAT table
+    internal_to_key(int_key, internal);
+    table_idx = map_search(&nat_table->int_lookup, int_key);
 
+    // create new entry if entry did not exist
     if (table_idx == -1) {
-        // if no entry, add entry
-        table_idx = add_entry(int_ip_port.int_ip, int_ip_port.int_port);
+        if ((table_idx = add_entry(nat_table, proto, external, internal)) == -1) {
+            // if can't add (table full), return error
+            ip_port_id_t error;
+            error.ip = 0;
+            error.port_id = 0;
+            return error;
+        }
     }
-    
-    return nat_table[table_idx].ext_port;
+
+    // update external dest
+    nat_table->table[table_idx].external = external;
+
+    // return NATed ip_port_id_t
+    return nat_table->table[table_idx].nat;
 }
 
 /**
@@ -225,22 +243,24 @@ ip_port_id_t outgoing_translation(nat_table_t *nat_table, ip_port_id_t internal,
  * If valid entry, translate and return ip_port_id_t of entry
  * Otherwise, return ip_port_id_t where ip & port_id == 0 (invalid translation)
  */
-ip_port_id_t incoming_translation(nat_table_t *nat_table, ip_port_id_t internal, ip_port_id_t external) {
-    char ext_key[10];
+ip_port_id_t incoming_translation(nat_table_t *nat_table, ip_port_id_t nat, ip_port_id_t external) {
+    char nat_key[30];
     int table_idx;
 
-    sprintf(ext_key, "%d", ext_port);
-    table_idx = map_search(&ext_lookup, ext_key);
+    // find entry in NAT table
+    internal_to_key(nat_key, nat);
+    table_idx = map_search(&nat_table->nat_lookup, nat_key);
 
-    if (table_idx == -1) {
-        // if no entry, oh well
-        internal_t error;
-        error.int_ip = 0;
-        error.int_port = 0;
+    // reject entry if not found in table or external ip_port_id's don't match
+    if (table_idx == -1 || !ip_port_id_equal(nat_table->table[table_idx].external, external)) {
+        // if no entry, return error (invalid translation)
+        ip_port_id_t error;
+        error.ip = 0;
+        error.port_id = 0;
         return error;
     }
 
-    return nat_table[table_idx].internal;
+    return nat_table->table[table_idx].internal;
 }
 /*
 void test_nat_table() {
