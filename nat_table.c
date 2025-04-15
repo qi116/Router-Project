@@ -17,10 +17,6 @@
 #include "nat_table.h"
 #include "globals.h"
 
-nat_table_t udp_table;
-nat_table_t tcp_table;
-nat_table_t icmp_table;
-
 int main() {
     // test_nat_table();
 }
@@ -36,6 +32,23 @@ void ip_port_id_to_key(char *buff, ip_port_id_t ip_port_id) {
 }
 
 /**
+ * Helper function to check if two ip_port_id_t's are equal
+ */
+bool ip_port_id_equal(ip_port_id_t a, ip_port_id_t b) {
+    return (a.ip == b.ip) && (a.port_id == b.port_id);
+}
+
+/**
+ * Helper function for creating an error ip_port_id_t
+ */
+ip_port_id_t error_ip_port_id() {
+    ip_port_id_t error;
+    error.ip = 0;
+    error.port_id = 0;
+    return error;
+}
+
+/**
  * Initalizes or resets a nat_table_t
  */
 void init_nat_table(nat_table_t *nat_table) {
@@ -43,18 +56,18 @@ void init_nat_table(nat_table_t *nat_table) {
 
     // initialize lookup hashmaps
     init_map(&nat_table->int_lookup);
-    init_map(&nat_table->ext_lookup);
+    init_map(&nat_table->nat_lookup);
     
     // initialize idx queues and fill with available port numbers and table idxs
     init_queue(&nat_table->next_table_idx);
-    init_queue(&nat_table->next_ext_port_id);
+    init_queue(&nat_table->next_nat_port_id);
     
     for (int i = 0; i < NAT_SIZE; i++) {
         queue_push(&nat_table->next_table_idx, (uint16_t) i);
     }
 
     for (int i = 0; i < PORT_ID_RANGE; i++) {
-        queue_push(&nat_table->next_ext_port_id, (uint16_t) (STARTING_PORT_ID + i));
+        queue_push(&nat_table->next_nat_port_id, (uint16_t) (STARTING_PORT_ID + i));
     }
 
     nat_table->total_entries = 0;
@@ -103,18 +116,24 @@ void dump_nat_table(nat_table_t *nat_table) {
  * 
  * Returns index in table when added, -1 if table is full
  */
-int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal) {
+int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external) {
     int table_idx;
     uint16_t nat_port_id;
     char int_key[30];
     char nat_key[30];
     nat_entry_t *entry;
     ip_port_id_t nat;
+    time_t cur_time;
 
     // check if table is full, if so, attempt to remove stale entries
     if (nat_table->total_entries == NAT_SIZE) {
-        // call delete_entry() on entries that are timed out (should also put the no longer utilized idx and ports back into queue)
-        // TODO - add timeouts and implement where necessary
+        // call remove_entry() on entries that are timed out (should also put the no longer utilized idx and ports back into queue)
+        cur_time = time(NULL);
+        for (int i = 0; i < NAT_SIZE; i++) {
+            if (cur_time - nat_table->table[i].last_used >= ENTRY_TIMEOUT) {
+                remove_entry(nat_table, i);
+            }
+        }
 
         // then, rectify counts
         nat_table->total_entries = nat_table->active_entries;
@@ -126,24 +145,24 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal) {
         return -1;
     }
 
-    // find next available spot in table and next available external port
+    // find next available spot in table and next available NAT port
     assert(nat_table->next_table_idx.size > 0);
     assert(nat_table->next_nat_port_id.size > 0);
     table_idx = (int) queue_pop(&nat_table->next_table_idx);
     nat_port_id = queue_pop(&nat_table->next_nat_port_id);
 
-    // create external entry struct
-    
+    // create NAT entry struct
     nat.ip = public_ip;
     nat.port_id = (uint16_t) nat_port_id;
 
     // populate entry in nat_table
     entry = &nat_table->table[table_idx];
     entry->active = true;
+    entry->last_used = time(NULL);
     entry->proto = proto;
     entry->internal = internal;
+    entry->external = external;
     entry->nat = nat;
-    // TODO - timeout stuff
 
     // increment counters
     nat_table->active_entries++;
@@ -164,33 +183,28 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal) {
  * 
  * Returns table_idx of removed entry or -1 when cannot be found
  */
-void remove_entry(nat_table_t *nat_table, ip_port_id_t internal) {
-    int table_idx;
+int remove_entry(nat_table_t *nat_table, int table_idx) {
     char int_key[30];
-    char ext_key[10];
+    char nat_key[30];
     nat_entry_t *entry;
-    ip_port_id_t external;
 
-    // find entry in NAT table
-    internal_to_key(int_key, internal);
-    table_idx = map_search(&int_lookup, int_key);
-
-    if (table_idx == -1) {
-        // entry could not be found, return -1
-        return -1;
-    }
-
+    assert(table_idx >= 0);
     entry = &nat_table->table[table_idx];
 
     // remove from lookup tables
-    external = entry->external;
-    internal_to_key(ext_key, external);
-    map_delete(&int_lookup, int_key);
-    map_delete(&ext_lookup, ext_key);
+    ip_port_id_to_key(int_key, entry->internal);
+    ip_port_id_to_key(nat_key, entry->nat);
+    map_delete(&nat_table->int_lookup, int_key);
+    map_delete(&nat_table->nat_lookup, nat_key);
 
     // put idx and used port back into queue (to be reused)
+    queue_push(&nat_table->next_table_idx, table_idx);
+    queue_push(&nat_table->next_nat_port_id, entry->nat.port_id);
 
-    // set active to false (to remove)
+    // delete data from nat_table
+    memset(entry, 0, sizeof(nat_entry_t));
+
+    // set active to false to remove (sanity check)
     entry->active = false;
 
     // update counters
@@ -200,24 +214,37 @@ void remove_entry(nat_table_t *nat_table, ip_port_id_t internal) {
 /**
  * Translates internal ip_port_id_t to NATed ip_port_id_t
  * Creates new entry if entry did not exist
- * Will overwrite old entry's external if same source but different destination (will keep NATed port_id)
+ * Will update old entry's external if same source but different destination (will keep NATed port_id)
  * 
  * If valid entry, translate and return ip_port_id_t of entry
  * If error, return ip_port_id_t where ip & port_id == 0 (table full)
  */
-uint16_t outgoing_translation(internal_t int_ip_port) {
+ip_port_id_t outgoing_translation(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external) {
     char int_key[30];
     int table_idx;
+    time_t cur_time = time(NULL);
 
-    internal_to_key(int_key, int_ip_port.int_ip, int_ip_port.int_port);
-    table_idx = map_search(&int_lookup, int_key);
+    // find entry in NAT table
+    ip_port_id_to_key(int_key, internal);
+    table_idx = map_search(&nat_table->int_lookup, int_key);
 
+    // create new entry if entry did not exist
     if (table_idx == -1) {
-        // if no entry, add entry
-        table_idx = add_entry(int_ip_port.int_ip, int_ip_port.int_port);
+        if ((table_idx = add_entry(nat_table, proto, external, internal)) == -1) {
+            // if can't add (table full), return error
+            ip_port_id_t error;
+            error.ip = 0;
+            error.port_id = 0;
+            return error;
+        }
     }
-    
-    return nat_table[table_idx].ext_port;
+
+    // update external dest and last used
+    nat_table->table[table_idx].external = external;
+    nat_table->table[table_idx].last_used = cur_time;
+
+    // return NATed ip_port_id_t
+    return nat_table->table[table_idx].nat;
 }
 
 /**
@@ -225,24 +252,29 @@ uint16_t outgoing_translation(internal_t int_ip_port) {
  * Does not translate if the (external) source is different from the one stored in the table (for security)
  * 
  * If valid entry, translate and return ip_port_id_t of entry
- * Otherwise, return ip_port_id_t where ip & port_id == 0 (invalid translation)
+ * Otherwise, return ip_port_id_t where ip & port_id == 0 (invalid translation, timeout)
  */
-internal_t incoming_translation(uint16_t ext_port) {
-    char ext_key[10];
+ip_port_id_t incoming_translation(nat_table_t *nat_table, ip_port_id_t nat, ip_port_id_t external) {
+    char nat_key[30];
     int table_idx;
+    time_t cur_time = time(NULL);
 
-    sprintf(ext_key, "%d", ext_port);
-    table_idx = map_search(&ext_lookup, ext_key);
+    // find entry in NAT table
+    ip_port_id_to_key(nat_key, nat);
+    table_idx = map_search(&nat_table->nat_lookup, nat_key);
 
-    if (table_idx == -1) {
-        // if no entry, oh well
-        internal_t error;
-        error.int_ip = 0;
-        error.int_port = 0;
-        return error;
+    // reject entry if not found in table or external ip_port_id's don't match or timed out
+    if (table_idx == -1 || !ip_port_id_equal(nat_table->table[table_idx].external, external)) {
+        // if invalid translation, return error
+        return error_ip_port_id();
+    } else if (cur_time - nat_table->table[table_idx].last_used >= ENTRY_TIMEOUT) {
+        // if timed out, remove entry and return error
+        remove_entry(nat_table, table_idx);
+        return error_ip_port_id();
     }
 
-    return nat_table[table_idx].internal;
+    nat_table->table[table_idx].last_used = cur_time;
+    return nat_table->table[table_idx].internal;
 }
 /*
 void test_nat_table() {
@@ -263,7 +295,7 @@ void test_nat_table() {
     // translate entry from external
     internal_t test2 = ext_to_int_translation(50001);
     char test2key[30];
-    internal_to_key(test2key, test2.int_ip, test2.int_port);
+    ip_port_id_to_key(test2key, test2.int_ip, test2.int_port);
     printf("internal: %s\n", test2key); // whatever ip corresponds to ext port 50001
 
     // translate non-existent entry
@@ -290,7 +322,7 @@ void test_nat_table() {
     // translate non-existent entry from external
     internal_t test5 = ext_to_int_translation(50001);
     char test5key[30];
-    internal_to_key(test5key, test5.int_ip, test5.int_port);
+    ip_port_id_to_key(test5key, test5.int_ip, test5.int_port);
     printf("internal: %s\n", test5key); // 0.0.0.0:0
 
     // translate test3 entry again

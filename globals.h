@@ -12,11 +12,13 @@
 extern uint32_t public_ip;                          // public ip address of the router
 extern uint32_t internal_ip;
 extern uint32_t subnet_mask;
-extern nat_entry_t nat_table[];      // NAT table
+
+// Combined to form the NAT table
+extern nat_table_t udp_table;  
+extern nat_table_t tcp_table;
+extern nat_table_t icmp_table; 
                                                     // ARP table
                                                     // DHCP table
-extern hashmap_t int_lookup;
-extern hashmap_t ext_lookup;
 
 // TODO - all possible mutex locks
 
