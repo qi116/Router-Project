@@ -55,7 +55,7 @@ void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size) 
 }
 
 
-void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet) {
+void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
     packet->op = 2; //Become BOOTREPLY to indicate it's from the server
     packet->htype = 1; // Ethernet
     packet->hlen = 6; // MAC address length
@@ -148,7 +148,7 @@ void send_dhcp_nak(int sockfd, struct dhcp_packet *packet, struct sockaddr_in *c
     }
 }
 
-void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet) {
+void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     packet->op = 2; //Become BOOTREPLY to indicate it's from the server
     packet->htype = 1; // Ethernet
     packet->hlen = 6; // MAC address length
@@ -363,7 +363,7 @@ void *handle_dhcp_server(void *arg) {
                         printf("From: %s cIP: %s yIP: %s sIP: %s\n", inet_ntoa(client_addr.sin_addr), inet_ntoa(dhcp->ciaddr), inet_ntoa(dhcp->yiaddr), inet_ntoa(dhcp->siaddr));
                         print_mac_address(dhcp->chaddr);
 
-                        send_dhcp_offer(sockfd, &client_addr, dhcp);
+                        send_dhcp_offer(sockfd, dhcp);
                     }
                     else if (msg_type == DHCP_REQUEST) {
                         printf("Received DHCP REQUEST\n");
@@ -381,7 +381,7 @@ void *handle_dhcp_server(void *arg) {
                         }
                         printf("requested: %s\n", requested_ip);
 
-                        send_dhcp_ack(sockfd, &client_addr, dhcp);
+                        send_dhcp_ack(sockfd, dhcp);
                     }
                     
                     break;  // Exit after finding Message Type

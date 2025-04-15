@@ -6,7 +6,7 @@
 
 int hash(char *key) {
     unsigned int sum = 0, prime = 31;
-    for (int i = 0; i < strlen(key); i++) {
+    for (int i = 0; i < (int) strlen(key); i++) {
         sum = ((sum * prime) % CAPACITY + (int) key[i]) % CAPACITY;
     }
     return (int) sum;
