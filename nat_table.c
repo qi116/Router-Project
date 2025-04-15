@@ -35,7 +35,7 @@ void ip_port_id_to_key(char *buff, ip_port_id_t ip_port_id) {
  * Helper function to check if two ip_port_id_t's are equal
  */
 bool ip_port_id_equal(ip_port_id_t a, ip_port_id_t b) {
-
+    return (a.ip == b.ip) && (a.port_id == b.port_id);
 }
 
 /**
