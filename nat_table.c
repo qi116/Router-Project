@@ -17,10 +17,6 @@
 #include "nat_table.h"
 #include "globals.h"
 
-nat_table_t udp_table;
-nat_table_t tcp_table;
-nat_table_t icmp_table;
-
 int main() {
     // test_nat_table();
 }
@@ -43,18 +39,18 @@ void init_nat_table(nat_table_t *nat_table) {
 
     // initialize lookup hashmaps
     init_map(&nat_table->int_lookup);
-    init_map(&nat_table->ext_lookup);
+    init_map(&nat_table->nat_lookup);
     
     // initialize idx queues and fill with available port numbers and table idxs
     init_queue(&nat_table->next_table_idx);
-    init_queue(&nat_table->next_ext_port_id);
+    init_queue(&nat_table->next_nat_port_id);
     
     for (int i = 0; i < NAT_SIZE; i++) {
         queue_push(&nat_table->next_table_idx, (uint16_t) i);
     }
 
     for (int i = 0; i < PORT_ID_RANGE; i++) {
-        queue_push(&nat_table->next_ext_port_id, (uint16_t) (STARTING_PORT_ID + i));
+        queue_push(&nat_table->next_nat_port_id, (uint16_t) (STARTING_PORT_ID + i));
     }
 
     nat_table->total_entries = 0;
@@ -103,7 +99,7 @@ void dump_nat_table(nat_table_t *nat_table) {
  * 
  * Returns index in table when added, -1 if table is full
  */
-int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal) {
+int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t external, ip_port_id_t internal) {
     int table_idx;
     uint16_t nat_port_id;
     char int_key[30];
@@ -126,14 +122,13 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal) {
         return -1;
     }
 
-    // find next available spot in table and next available external port
+    // find next available spot in table and next available NAT port
     assert(nat_table->next_table_idx.size > 0);
     assert(nat_table->next_nat_port_id.size > 0);
     table_idx = (int) queue_pop(&nat_table->next_table_idx);
     nat_port_id = queue_pop(&nat_table->next_nat_port_id);
 
-    // create external entry struct
-    
+    // create NAT entry struct
     nat.ip = public_ip;
     nat.port_id = (uint16_t) nat_port_id;
 
@@ -142,6 +137,7 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal) {
     entry->active = true;
     entry->proto = proto;
     entry->internal = internal;
+    entry->external = external;
     entry->nat = nat;
     // TODO - timeout stuff
 
@@ -167,9 +163,9 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal) {
 void remove_entry(nat_table_t *nat_table, ip_port_id_t internal) {
     int table_idx;
     char int_key[30];
-    char ext_key[10];
+    char nat_key[10];
     nat_entry_t *entry;
-    ip_port_id_t external;
+    ip_port_id_t nat;
 
     // find entry in NAT table
     internal_to_key(int_key, internal);
@@ -183,12 +179,14 @@ void remove_entry(nat_table_t *nat_table, ip_port_id_t internal) {
     entry = &nat_table->table[table_idx];
 
     // remove from lookup tables
-    external = entry->external;
-    internal_to_key(ext_key, external);
-    map_delete(&int_lookup, int_key);
-    map_delete(&ext_lookup, ext_key);
+    nat = entry->nat;
+    internal_to_key(nat_key, nat);
+    map_delete(&nat_table->int_lookup, int_key);
+    map_delete(&nat_table->nat_lookup, nat_key);
 
     // put idx and used port back into queue (to be reused)
+    queue_push(&nat_table->next_table_idx, table_idx);
+    queue_push(&nat_table->next_nat_port_id, nat.port_id);
 
     // set active to false (to remove)
     entry->active = false;
@@ -205,7 +203,7 @@ void remove_entry(nat_table_t *nat_table, ip_port_id_t internal) {
  * If valid entry, translate and return ip_port_id_t of entry
  * If error, return ip_port_id_t where ip & port_id == 0 (table full)
  */
-uint16_t outgoing_translation(internal_t int_ip_port) {
+ip_port_id_t outgoing_translation(nat_table_t *nat_table, ip_port_id_t internal, ip_port_id_t external) {
     char int_key[30];
     int table_idx;
 
@@ -227,7 +225,7 @@ uint16_t outgoing_translation(internal_t int_ip_port) {
  * If valid entry, translate and return ip_port_id_t of entry
  * Otherwise, return ip_port_id_t where ip & port_id == 0 (invalid translation)
  */
-internal_t incoming_translation(uint16_t ext_port) {
+ip_port_id_t incoming_translation(nat_table_t *nat_table, ip_port_id_t internal, ip_port_id_t external) {
     char ext_key[10];
     int table_idx;
 

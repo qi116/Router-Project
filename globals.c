@@ -14,10 +14,9 @@
 uint32_t public_ip; // TODO - update with public ip of router
 uint32_t internal_ip = 0x0a000001;
 uint32_t subnet_mask = 0x000F;      // suffix set to last octet (/8)
-// nat_entry_t nat_table[MAX_NAT_ENTRIES];
-nat_entry_t nat_table[NAT_SIZE];
-hashmap_t int_lookup;
-hashmap_t ext_lookup;
+nat_table_t udp_table;
+nat_table_t tcp_table;
+nat_table_t icmp_table;
 
 // TODO - all locks
 // pthread_rwlock_t nat_lock = PTHREAD_RWLOCK_INITIALIZER;

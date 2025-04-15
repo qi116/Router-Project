@@ -43,10 +43,10 @@ extern nat_table_t icmp_table;
 void ip_port_id_to_key(char *, ip_port_id_t);
 void init_nat_table(nat_table_t *);
 void dump_nat_table(nat_table_t *);
-int add_entry(nat_table_t *, uint8_t, ip_port_id_t);
+int add_entry(nat_table_t *, uint8_t, ip_port_id_t, ip_port_id_t);
 int remove_entry(nat_table_t *, ip_port_id_t);
-ip_port_id_t int_to_ext_translation(nat_table_t *, ip_port_id_t);
-ip_port_id_t ext_to_int_translation(nat_table_t *, ip_port_id_t);
+ip_port_id_t outgoing_translation(nat_table_t *, ip_port_id_t, ip_port_id_t);
+ip_port_id_t incoming_translation(nat_table_t *,ip_port_id_t, ip_port_id_t);
 void test_nat_table();
 
 #endif
