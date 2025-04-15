@@ -48,9 +48,9 @@ extern hashmap_t mac_to_ip_map;
 
 char* assign_ip(char *mac);
 void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size);
-void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet);
+void send_dhcp_offer(int sockfd, struct dhcp_packet *packet);
 void send_dhcp_nak(int sockfd, struct dhcp_packet *packet, struct sockaddr_in *client_addr);
-void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet);
+void send_dhcp_ack(int sockfd, struct dhcp_packet *packet);
 void print_hex(const char *buffer, int len);
 void print_mac_address(uint8_t *mac);
 extern void* handle_dhcp_server(void *arg);
