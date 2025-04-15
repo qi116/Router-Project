@@ -31,7 +31,7 @@ $(TEST_EXEC): $(TEST_OBJ) $(OBJ)
 
 # Compile main executable
 $(MAIN_EXEC): $(MAIN_SRC)
-	$(CC) $(CFLAGS) -o $@ $^
+	$(CC) -o $@ $^
 
 clean:
 	rm -rf $(OBJ_DIR) $(TEST_EXEC) $(MAIN_EXEC)

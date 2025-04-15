@@ -101,13 +101,18 @@ void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pa
 
     options[9] = 51;  // Lease Time
     options[10] = 4;
-    *(uint32_t *)&options[11] = htonl(86400);  // Lease time (1 day)
+    *(uint32_t *)&options[11] = htonl(LEASE_SECONDS); //10 second lease//htonl(86400);  // Lease time (1 day)
 
     options[15] = 1;   // Subnet Mask
     options[16] = 4;
     *(uint32_t *)&options[17] = inet_addr("255.255.255.0");
 
-    options[21] = 0xFF; // End option
+    options[21] = 3;   // Router option to make default gateway 10.0.0.1
+    options[22] = 4;   // Length
+    *(uint32_t *)&options[23] = inet_addr(IP_POOL_START);
+
+    // End Option
+    options[27] = 0xFF;
 
     // Set destination to broadcast
     struct sockaddr_in broadcast_addr;
@@ -240,13 +245,18 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pack
 
     options[9] = 51;  // Lease Time
     options[10] = 4;
-    *(uint32_t *)&options[11] = htonl(86400);  // Lease time (1 day)
+    *(uint32_t *)&options[11] = htonl(LEASE_SECONDS);//htonl(86400);  // Lease time (1 day)
 
     options[15] = 1;   // Subnet Mask
     options[16] = 4;
     *(uint32_t *)&options[17] = inet_addr("255.255.255.0");
 
-    options[21] = 0xFF; // End option
+    options[21] = 3;   // Router option to make default gateway 10.0.0.1
+    options[22] = 4;   // Length
+    *(uint32_t *)&options[23] = inet_addr(IP_POOL_START);
+
+    // End Option
+    options[27] = 0xFF;
 
 
     int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr));
