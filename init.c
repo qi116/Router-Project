@@ -16,6 +16,9 @@
 #include <string.h>
 #include <ctype.h>
 #include <stdbool.h>
+#include <net/if_arp.h>
+#include <linux/netlink.h>
+#include <linux/rtnetlink.h>
 
 #include "globals.h"
 
@@ -62,6 +65,130 @@ int init_raw_socket(bool internal) {
     }
 
     return rawsock;
+}
+
+uint32_t get_default_gateway() {
+    int sock;
+    struct {
+        struct nlmsghdr nlh;
+        struct rtmsg rt;
+    } req;
+
+    char buf[8192];
+    struct nlmsghdr *nlh;
+    struct rtmsg *rtm;
+    struct rtattr *attr;
+    int len;
+    uint32_t gateway = 0;
+
+    sock = socket(AF_NETLINK, SOCK_DGRAM, NETLINK_ROUTE);
+    if (sock < 0) {
+        perror("socket");
+        return 0;
+    }
+
+    memset(&req, 0, sizeof(req));
+    req.nlh.nlmsg_len = NLMSG_LENGTH(sizeof(struct rtmsg));
+    req.nlh.nlmsg_type = RTM_GETROUTE;
+    req.nlh.nlmsg_flags = NLM_F_REQUEST | NLM_F_DUMP;
+    req.rt.rtm_family = AF_INET;
+    req.rt.rtm_table = RT_TABLE_MAIN;
+
+    if (send(sock, &req, req.nlh.nlmsg_len, 0) < 0) {
+        perror("send");
+        close(sock);
+        return 0;
+    }
+
+    len = recv(sock, buf, sizeof(buf), 0);
+    if (len < 0) {
+        perror("recv");
+        close(sock);
+        return 0;
+    }
+
+    for (nlh = (struct nlmsghdr *)buf; NLMSG_OK(nlh, len); nlh = NLMSG_NEXT(nlh, len)) {
+        if (nlh->nlmsg_type == NLMSG_DONE) break;
+        if (nlh->nlmsg_type == NLMSG_ERROR) {
+            fprintf(stderr, "Netlink error\n");
+            break;
+        }
+
+        rtm = NLMSG_DATA(nlh);
+        if (rtm->rtm_table != RT_TABLE_MAIN || rtm->rtm_family != AF_INET)
+            continue;
+
+        attr = RTM_RTA(rtm);
+        int attrlen = RTM_PAYLOAD(nlh);
+
+        uint32_t dst = 0;
+        uint32_t gw = 0;
+
+        for (; RTA_OK(attr, attrlen); attr = RTA_NEXT(attr, attrlen)) {
+            if (attr->rta_type == RTA_GATEWAY) {
+                gw = *(uint32_t *)RTA_DATA(attr);
+            }
+            if (attr->rta_type == RTA_DST) {
+                dst = *(uint32_t *)RTA_DATA(attr);
+            }
+        }
+
+        if (dst == 0 && gw != 0) {
+            gateway = gw;
+            break;
+        }
+    }
+
+    close(sock);
+    return gateway;
+}
+
+int get_mac_from_ip(const char *iface, uint32_t ip, unsigned char mac[6]) {
+    int sockfd;
+    struct arpreq req;
+    struct sockaddr_in *sin;
+
+    memset(&req, 0, sizeof(req));
+    sin = (struct sockaddr_in *)&req.arp_pa;
+    sin->sin_family = AF_INET;
+    sin->sin_addr.s_addr = ip;
+
+    strncpy(req.arp_dev, iface, IFNAMSIZ - 1);
+
+    sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (sockfd < 0) {
+        perror("socket");
+        return -1;
+    }
+
+    if (ioctl(sockfd, SIOCGARP, &req) == -1) {
+        perror("ioctl(SIOCGARP)");
+        close(sockfd);
+        return -1;
+    }
+
+    if (!(req.arp_flags & ATF_COM)) {
+        fprintf(stderr, "No ARP entry for gateway\n");
+        close(sockfd);
+        return -1;
+    }
+
+    memcpy(mac, req.arp_ha.sa_data, 6);
+    close(sockfd);
+    return 0;
+}
+
+
+void init_gateway_mac() {
+    unsigned char mac[6];
+    int outcome;
+    do {
+        uint32_t gw_ip = get_default_gateway();
+        outcome = get_mac_from_ip(EXT_INTERFACE, gw_ip, mac) == 0;
+    } while (outcome != 0);
+    
+    // store the mac address in gateway_mac
+    memcpy(gateway_mac, mac, 6);
 }
 
 // obtain the ip address (as an integer) of a given interface
@@ -134,5 +261,6 @@ void get_set_ip_test() {
 }
 
 int main() {
-    init_socket(true);
+    // init_socket(true);
+    init_gateway_mac();
 }

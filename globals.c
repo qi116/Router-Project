@@ -14,6 +14,8 @@
 uint32_t public_ip; // TODO - update with public ip of router
 uint32_t internal_ip = 0x0a000001;
 uint32_t subnet_mask = 0x000F;      // suffix set to last octet (/8)
+unsigned char gateway_mac[6]; 
+
 nat_table_t udp_table;
 nat_table_t tcp_table;
 nat_table_t icmp_table;

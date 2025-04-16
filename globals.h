@@ -14,6 +14,7 @@
 extern uint32_t public_ip;                          // public ip address of the router
 extern uint32_t internal_ip;
 extern uint32_t subnet_mask;
+extern unsigned char gateway_mac[];                 // default gateway mac address
 
 // Combined to form the NAT table
 extern nat_table_t udp_table;  
@@ -29,6 +30,7 @@ extern nat_table_t icmp_table;
 
 #define IP_POOL_SIZE 10 //can increase this later
 #define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
+
 extern int next_available_ip;
 
 
