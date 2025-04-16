@@ -7,6 +7,8 @@
 #include <pthread.h>
 
 #define MAX_NAT_ENTRIES 65536
+#define EXT_INTERFACE "enp0s8"
+#define INT_INTERFACE "enp0s9"
 
 // TODO - include all possible globally shared variables
 extern uint32_t public_ip;                          // public ip address of the router
