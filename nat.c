@@ -19,6 +19,7 @@
 #include <netinet/ip.h>
 #include <linux/tcp.h>
 #include <linux/udp.h>
+#include <netinet/ip_icmp.h>
 
 /**
  * Obtains the MAC address from the IP address of the host
@@ -286,7 +287,6 @@ void outgoing_nat(int insocket, int outsocket) {
                             ip->daddr = htonl(ext_entry.ip);
                             // apply the translated port to the tcp port number
                             tcp->source = htons(ext_entry.port_id);
-
                             // recompute the ip checksum and transport checksum
                             ip->check = 0;
                             ip->check = ones_complement_checksum(ip, ip->ihl * 4);
@@ -302,17 +302,50 @@ void outgoing_nat(int insocket, int outsocket) {
 
                     case IPPROTO_UDP:
                         struct udphdr *udp = (struct udphdr *)((char *)ip+ip->ihl*4);
-                        udp->source = htons(ext_port);
+                        // check if internal IP + port is in NAT table
+                        ip_port_id_t internal;
+                        internal.ip = ip->saddr;
+                        internal.port_id = ntohs(tcp->source);
 
-                        // recompute the ip checksum and transport checksum
-                        ip->check = 0;
-                        ip->check = ones_complement_checksum(ip, ip->ihl * 4);
+                        ip_port_id_t external;
+                        external.ip = ip->daddr;
+                        external.port_id = ntohs(tcp->dest); 
 
-                        tcp->check = 0;
-                        tcp->check = transport_checksum(ip, udp, IPPROTO_UDP);
+                        ip_port_id_t ext_entry = outgoing_translation(&udp_table, IPPROTO_UDP, internal, external);
+                        if (ext_entry.ip == 0 && ext_entry.port_id == 0) {
+                            // no entry in nat table, ignore
+                            continue;
+                        }
+                        else {
+                            // rewrite the ethernet header (update source and destination)
+                            memcpy(eth->h_source, eth->h_dest, ETH_ALEN);
+                            memcpy(eth->h_dest, gateway_mac, ETH_ALEN);
+                            // rewrite ip header
+                            ip->saddr = htonl(public_ip);
+                            ip->daddr = htonl(ext_entry.ip);
+                            // apply the translated port to the tcp port number
+                            udp->source = htons(ext_entry.port_id);
+                            // recompute the ip checksum and transport checksum
+                            ip->check = 0;
+                            ip->check = ones_complement_checksum(ip, ip->ihl * 4);
+
+                            udp->check = 0;
+                            udp->check = transport_checksum(ip, udp, IPPROTO_UDP);
+                        }
+                        break;
+                    case IPPROTO_ICMP:
+                        struct icmphdr *icmp = (struct icmphdr *)((char *)ip+ip->ihl*4);
+                        if (icmp->type == ICMP_ECHOREPLY || icmp->type == ICMP_ECHO) {
+                            // TODO - query by the id
+                        }
+                        else {
+                            // ignore the packet
+                        }
                         break;
                     default:
                         // TODO - ICMP and other protocols
+                        // ignore the packet for now
+                        continue;
                 }
                 // display the packet
 
