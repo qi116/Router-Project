@@ -25,7 +25,7 @@
  * - promiscuous mode
  * - set interface to UP
  */
-int init_socket(bool internal) {
+int init_raw_socket(bool internal) {
     int	rawsock;		/* socket descriptior			*/
 	char	ch;		/* Character to print			*/
 

@@ -4,7 +4,9 @@
 #include <assert.h>
 #include <stdlib.h>
 
+#include "init.h"
 #include "utils.h"
+
 /* udprecv.c - main */
 #include <stdio.h>
 #include <unistd.h>
@@ -30,36 +32,16 @@
 
 
 int main(int argc, char *argv[]) {
-    int	rawsock;		/* socket descriptior			*/
-	char	ch;		/* Character to print			*/
+    // initialize raw sockets
+    int insocket = init_raw_socket(true);
+    int outsocket = init_raw_socket(false);
 
-	/* Allocate a raw socket */
-    //rawsock = socket(0, SOCK_RAW, 0);
-	rawsock = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
-	if (rawsock < 0) {
-		printf("Cannot open a socket\n");
-		exit(1);
-	}
-	/* Bind the socket */
-
-    char * buff = (char*)malloc(1500);
-    struct sockaddr saddr; // commong socket getting incoming messages 
-    struct ifreq myreq;
-    strncpy(myreq.ifr_name, "enp0s8", IFNAMSIZ);
-
-    if (ioctl(rawsock, SIOCGIFFLAGS, &myreq) == -1) {
-        perror("ioctl-get");
-        exit(1);
-    }
-    myreq.ifr_flags |= IFF_PROMISC;
-         if (ioctl(rawsock, SIOCSIFFLAGS, &myreq) == -1) {
-             perror("ioctl-set");
-            exit(1); 
-    }
+    // TODO - sockaddr stuff might not be necessary 
+    struct sockaddr_in saddr;
     int len;
     socklen_t saddr_len = sizeof(saddr);
 
-
+    // initialize threads 
     pthread_t management_app;
     pthread_t nat_incoming;
     pthread_t nat_outgoing;
