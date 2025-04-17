@@ -8,6 +8,8 @@ OBJ = $(OBJ_DIR)/utils.o
 TEST_OBJ = $(OBJ_DIR)/test_utils.o
 TEST_EXEC = $(TEST_SRC:.c=)  # Keeps the same name as the source file
 
+NAT = nat.c nat_table.c hash.c globals.c utils.c
+
 MAIN_SRC = main.c dhcp.c hash.c globals.c
 MAIN_EXEC = main
 
@@ -32,6 +34,9 @@ $(TEST_EXEC): $(TEST_OBJ) $(OBJ)
 # Compile main executable
 $(MAIN_EXEC): $(MAIN_SRC)
 	$(CC) -o $@ $^
+
+nat:
+	$(CC) $(CFLAGS) -c nat.o
 
 clean:
 	rm -rf $(OBJ_DIR) $(TEST_EXEC) $(MAIN_EXEC)
