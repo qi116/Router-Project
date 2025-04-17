@@ -18,6 +18,7 @@
 #include <string.h>
 #include "globals.h"
 #include "dhcp.h"
+#include "queue.h"
 
 
 
@@ -33,13 +34,15 @@ char* assign_ip(char *mac) {
         // printf("Already assigned an IP\n");
         return ip_pool[search_res].ip_addr; 
     }
-    if (next_available_ip < IP_POOL_SIZE) {
-        // printf("assigning an IP\n");
-        strcpy(ip_pool[next_available_ip].mac_addr, mac);
-        map_insert(&mac_to_ip_map, mac, next_available_ip);
-        return ip_pool[next_available_ip++].ip_addr;
+    if (isEmpty(ip_index_queue)) {
+        printf("No IP available\n");
+        return NULL;
     }
-    return NULL;  // No IP available
+        // printf("assigning an IP\n");
+    int ip_index = dequeue(ip_index_queue);
+    strcpy(ip_pool[ip_index].mac_addr, mac);
+    map_insert(&mac_to_ip_map, mac, ip_index);
+    return ip_pool[ip_index].ip_addr;
 }
 
 void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size) {
@@ -54,6 +57,46 @@ void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size) 
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 }
 
+// Will iterate the mac_to_ip_map and clean up expired leases.
+// Just iterate the entirety of the hashmap's capacity
+void cleanup_expired_leases() {
+    time_t now = time(NULL);
+    for (int i = 0; i < CAPACITY; i++) {
+        node_t *current = mac_to_ip_map.arr[i];
+        node_t *prev = NULL;
+        // loop through linked list at index
+        while (current != NULL) {
+            int index = current->table_index;
+
+            if (ip_pool[index].lease_expiry != 0 && ip_pool[index].lease_expiry < now) {
+                printf("Reclaiming expired lease: %s -> %s\n", current->key, ip_pool[index].ip_addr);
+
+                // Clear IP pool entry
+                ip_pool[index].mac_addr[0] = '\0';
+                ip_pool[index].lease_expiry = 0;
+
+                // Add IP index back to queue
+                enqueue(ip_index_queue, index);
+
+                // Remove from hashmap
+                if (prev == NULL) {
+                    mac_to_ip_map.arr[i] = current->next;
+                } else {
+                    prev->next = current->next;
+                }
+
+                node_t *to_free = current;
+                current = current->next;
+
+                free(to_free->key);
+                free(to_free);
+            } else {
+                prev = current;
+                current = current->next;
+            }
+        }
+    }
+}
 
 void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
     packet->op = 2; //Become BOOTREPLY to indicate it's from the server
@@ -101,13 +144,18 @@ void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
 
     options[9] = 51;  // Lease Time
     options[10] = 4;
-    *(uint32_t *)&options[11] = htonl(86400);  // Lease time (1 day)
+    *(uint32_t *)&options[11] = htonl(LEASE_SECONDS); //10 second lease//htonl(86400);  // Lease time (1 day)
 
     options[15] = 1;   // Subnet Mask
     options[16] = 4;
     *(uint32_t *)&options[17] = inet_addr("255.255.255.0");
 
-    options[21] = 0xFF; // End option
+    options[21] = 3;   // Router option to make default gateway 10.0.0.1
+    options[22] = 4;   // Length
+    *(uint32_t *)&options[23] = inet_addr(IP_POOL_START);
+
+    // End Option
+    options[27] = 0xFF;
 
     // Set destination to broadcast
     struct sockaddr_in broadcast_addr;
@@ -199,6 +247,8 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     int table_index = map_search(&mac_to_ip_map, mac_str);
     if (table_index == -1) {
         send_dhcp_nak(sockfd, packet, &broadcast_addr);
+        // Don't forget to clear expired leases here too because we return.
+        cleanup_expired_leases();
         return;
     }
     
@@ -212,14 +262,12 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     if (inet_aton(entry.ip_addr, &requested_ip) == 0) {
         fprintf(stderr, "Invalid IP address: %s\n", entry.ip_addr);
         // handle error...
+
     }
     packet->yiaddr = requested_ip;
     
     printf("ip: %s\n", entry.ip_addr);
-    // struct lease_entry entry = ip_pool[table_index];
-    // packet->yiaddr.s_addr = inet_addr(entry.ip_addr); 
 
-    //packet->siaddr.saddr = ?? //also put this here when server IP is set.
 
     options[0] = 53;  // DHCP Message Type
     options[1] = 1;   // Length
@@ -240,13 +288,31 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
 
     options[9] = 51;  // Lease Time
     options[10] = 4;
-    *(uint32_t *)&options[11] = htonl(86400);  // Lease time (1 day)
+
+
+    // Renewing lease entry
+    if (entry.lease_expiry < time(NULL)) {
+        time_t now = time(NULL);
+        printf("Lease expired for MAC: %s\n", mac_str);
+        printf("Current time: %s", ctime(&now));
+        printf("Lease expiry: %s", ctime((time_t *) &entry.lease_expiry));
+    }
+    
+    // We should probably be used pointers
+    entry.lease_expiry = time(NULL) + LEASE_SECONDS + 5; // Add 5 seconds buffer
+    ip_pool[table_index] = entry; // Update the actual lease entry in the ip_pool
+    *(uint32_t *)&options[11] = htonl(LEASE_SECONDS);//htonl(86400);  // Lease time (1 day)
 
     options[15] = 1;   // Subnet Mask
     options[16] = 4;
     *(uint32_t *)&options[17] = inet_addr("255.255.255.0");
 
-    options[21] = 0xFF; // End option
+    options[21] = 3;   // Router option to make default gateway 10.0.0.1
+    options[22] = 4;   // Length
+    *(uint32_t *)&options[23] = inet_addr(IP_POOL_START);
+
+    // End Option
+    options[27] = 0xFF;
 
 
     int send_out = sendto(sockfd, packet, sizeof(*packet), 0, (struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr));
@@ -257,6 +323,9 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     else {
         printf("Sent: DHCPACK with IP %s\n\n", ip);
     }
+
+    // Clear expired leases here. Not before we assign the lease to the current because otherwise that would be removed too
+    cleanup_expired_leases();
 }
 
 void print_hex(const char *buffer, int len) {

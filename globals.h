@@ -5,6 +5,8 @@
 
 #include <stdint.h>
 #include <pthread.h>
+#include <time.h>
+#include "queue.h"
 
 #define MAX_NAT_ENTRIES 65536
 #define EXT_INTERFACE "enp0s8"
@@ -30,13 +32,18 @@ extern nat_table_t icmp_table;
 
 #define IP_POOL_SIZE 10 //can increase this later
 #define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
+#define LEASE_SECONDS 10 //86400
 
-extern int next_available_ip;
+
+// extern int next_available_ip;
+extern Queue *ip_index_queue; // Queue for IP assignment
 
 
 struct lease_entry {
     char mac_addr[18];
     char ip_addr[16];
+    time_t lease_expiry;
+    time_t current_time;
 };
 
 extern struct lease_entry ip_pool[IP_POOL_SIZE];

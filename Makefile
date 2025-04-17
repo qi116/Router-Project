@@ -8,9 +8,7 @@ OBJ = $(OBJ_DIR)/utils.o
 TEST_OBJ = $(OBJ_DIR)/test_utils.o
 TEST_EXEC = $(TEST_SRC:.c=)  # Keeps the same name as the source file
 
-NAT = nat.c nat_table.c hash.c globals.c utils.c
-
-MAIN_SRC = main.c dhcp.c hash.c globals.c
+MAIN_SRC = main.c dhcp.c hash.c globals.c queue.c management_app.c
 MAIN_EXEC = main
 
 all: $(TEST_EXEC) $(MAIN_EXEC)

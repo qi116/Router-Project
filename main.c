@@ -28,7 +28,8 @@
 #include <limits.h>
 #include <pthread.h>
 #include "dhcp.h"
-
+#include "globals.h"
+#include "management_app.h"
 
 
 int main(int argc, char *argv[]) {
@@ -48,9 +49,6 @@ int main(int argc, char *argv[]) {
     pthread_t dhcp_server;
 
     printf("Starting up router \n");
-    printf("Management application \n");
-    // Add management application function that takes saddr as argument
-
 
     printf("Nat incoming server \n");
     // Add nat incoming server function that takes saddr
@@ -59,12 +57,22 @@ int main(int argc, char *argv[]) {
     // Add nat outgoing server function 
 
     printf("DHCP server \n");
-    if (pthread_create(&dhcp_server, NULL, handle_dhcp_server, (void*)1) != 0) { // Create thread 1
+    if (pthread_create(&dhcp_server, NULL, handle_dhcp_server, NULL) != 0) { // Create thread 1
         printf("Error creating thread 1\n");
         exit(1);
     }
-    pthread_join(dhcp_server, NULL);
     // Add dhcp server function
+
+    printf("Management application \n");
+    // Add management application function
+    if (pthread_create(&management_app, NULL, management_cli, NULL) != 0) { // Create thread 1
+        printf("Error creating thread management app\n");
+        exit(1);
+    }
+    pthread_join(dhcp_server, NULL);
+    pthread_join(management_app, NULL);
     
 }
+
+
 
