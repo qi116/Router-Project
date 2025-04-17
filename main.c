@@ -26,12 +26,18 @@
 #include <limits.h>
 #include <pthread.h>
 #include "dhcp.h"
+#include "globals.h"
+
+
+
+void *management_cli(void *);
 
 
 
 int main(int argc, char *argv[]) {
     int	rawsock;		/* socket descriptior			*/
 	char	ch;		/* Character to print			*/
+
 
 	/* Allocate a raw socket */
     //rawsock = socket(0, SOCK_RAW, 0);
@@ -67,9 +73,6 @@ int main(int argc, char *argv[]) {
     pthread_t dhcp_server;
 
     printf("Starting up router \n");
-    printf("Management application \n");
-    // Add management application function that takes saddr as argument
-
 
     printf("Nat incoming server \n");
     // Add nat incoming server function that takes saddr
@@ -78,12 +81,69 @@ int main(int argc, char *argv[]) {
     // Add nat outgoing server function 
 
     printf("DHCP server \n");
-    if (pthread_create(&dhcp_server, NULL, handle_dhcp_server, (void*)1) != 0) { // Create thread 1
+    if (pthread_create(&dhcp_server, NULL, handle_dhcp_server, NULL) != 0) { // Create thread 1
         printf("Error creating thread 1\n");
         exit(1);
     }
-    pthread_join(dhcp_server, NULL);
     // Add dhcp server function
+
+    printf("Management application \n");
+    // Add management application function
+    if (pthread_create(&management_app, NULL, management_cli, NULL) != 0) { // Create thread 1
+        printf("Error creating thread management app\n");
+        exit(1);
+    }
+    pthread_join(dhcp_server, NULL);
+    pthread_join(management_app, NULL);
     
+}
+
+void print_help(void) {
+    puts("Available commands:");
+    puts("  help - Show this help message");
+    puts("  exit - Exit the management application");
+    puts("  1 - Show DHCP table");
+
+    // Add more commands as needed
+}
+
+void print_dhcp_table(void) {
+    printf("|-----|-------------------|----------------|\n");
+    printf("| No. | MAC Address       | IP Address     |\n");
+    printf("|-----|-------------------|----------------|\n");
+    for (int i = 0; i < IP_POOL_SIZE; i++) {
+        if (ip_pool[i].mac_addr[0] != '\0') {
+            printf("| %-3d | %-17s | %-14s |\n", 
+                   (i + 1), 
+                   ip_pool[i].mac_addr, 
+                   ip_pool[i].ip_addr);
+        }
+    }
+    printf("|-----|-------------------|----------------|\n");
+}
+
+void *management_cli(void *) {
+    char q[128];
+    puts("Management application - Type 'exit' to exit");
+    puts("Type 'help' for help");
+    while (1) {
+        printf("> ");
+        if (!fgets(q, sizeof(q), stdin)) break;  // Handle EOF (Ctrl+D)
+        
+        q[strcspn(q, "\n")] = 0;
+        for (int i = 0; q[i]; i++) {
+            q[i] = tolower(q[i]);
+        }
+        if (q[0] == '\0') {
+            continue;
+        }
+        else if (q[0] == '1') {
+            print_dhcp_table();
+        }
+        else if (strstr(q, "help")) { print_help(); }
+        else
+        if (strstr(q, "exit")) { puts("Goodbye"); break; }
+        else puts("I don't understand. Type 'help'");
+    }
 }
 
