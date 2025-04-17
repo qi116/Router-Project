@@ -9,7 +9,7 @@ void print_help(void) {
     // Add more commands as needed
 }
 
-void dump_nat_table(nat_table_t *nat_table) {
+/*void dump_nat_table(nat_table_t *nat_table) {
     printf("Dumping %d entries:\n", nat_table->active_entries);
     printf(" Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | Protocol \n");
     printf("------------------------------------------------------------------------------------------------------\n");
@@ -39,7 +39,7 @@ void dump_nat_table(nat_table_t *nat_table) {
             printf(" %19s | %21s | %19s | %21s | %8s \n", inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
         }
     }
-}
+}*/
 
 void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");

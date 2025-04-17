@@ -30,12 +30,6 @@
 #include "management_app.h"
 
 
-
-
-void *management_cli(void *);
-
-
-
 int main(int argc, char *argv[]) {
     int	rawsock;		/* socket descriptior			*/
 	char	ch;		/* Character to print			*/
