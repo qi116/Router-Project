@@ -57,6 +57,31 @@ void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size) 
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 }
 
+// Will iterate the mac_to_ip_map and clean up expired leases.
+void cleanup_expired_leases() {
+    time_t now = time(NULL);
+
+    for (int i = 0; i < mac_to_ip_map.size; i++) {
+        if (mac_to_ip_map.entries[i].in_use) {
+            char *mac = mac_to_ip_map.entries[i].key;
+            int index = mac_to_ip_map.entries[i].value;
+
+            if (ip_pool[index].lease_expiry != 0 && now >= ip_pool[index].lease_expiry) {
+                printf("[INFO] Lease expired for MAC: %s, IP: %s — reclaiming IP\n", mac, ip_pool[index].ip_addr);
+
+                // Clear the IP slot
+                ip_pool[index].mac_addr[0] = '\0';
+                ip_pool[index].lease_expiry = 0;
+
+                // Add index back to available queue
+                enqueue(ip_index_queue, index);
+
+                // Remove from hashmap
+                map_remove(&mac_to_ip_map, mac);
+            }
+        }
+    }
+}
 
 void send_dhcp_offer(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet) {
     packet->op = 2; //Become BOOTREPLY to indicate it's from the server
@@ -207,6 +232,8 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pack
     int table_index = map_search(&mac_to_ip_map, mac_str);
     if (table_index == -1) {
         send_dhcp_nak(sockfd, packet, &broadcast_addr);
+        // Don't forget to clear expired leases here too because we return.
+        cleanup_expired_leases();
         return;
     }
     
@@ -253,7 +280,7 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pack
         time_t now = time(NULL);
         printf("Lease expired for MAC: %s\n", mac_str);
         printf("Current time: %s", ctime(&now));
-        printf("Lease expiry: %s", ctime(&entry.lease_expiry));
+        printf("Lease expiry: %s", ctime((time_t *) &entry.lease_expiry));
     }
     
     // We should probably be used pointers
@@ -281,6 +308,9 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pack
     else {
         printf("Sent: DHCPACK with IP %s\n\n", ip);
     }
+
+    // Clear expired leases here. Not before we assign the lease to the current because otherwise that would be removed too
+    cleanup_expired_leases();
 }
 
 void print_hex(const char *buffer, int len) {

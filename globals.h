@@ -34,7 +34,7 @@ extern Queue *ip_index_queue; // Queue for IP assignment
 struct lease_entry {
     char mac_addr[18];
     char ip_addr[16];
-    uint32_t lease_expiry;
+    time_t lease_expiry;
     time_t current_time;
 };
 
