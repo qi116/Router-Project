@@ -1,0 +1,189 @@
+#include "management_app.h"
+
+void print_help(void) {
+    puts("Available commands:");
+    puts("  help - Show this help message");
+    puts("  exit - Exit the management application");
+    puts("  1 - Show DHCP table");
+    puts("  2 - Ping");
+
+    // Add more commands as needed
+}
+
+/*void dump_nat_table(nat_table_t *nat_table) {
+    printf("Dumping %d entries:\n", nat_table->active_entries);
+    printf(" Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | Protocol \n");
+    printf("------------------------------------------------------------------------------------------------------\n");
+
+
+    for (int i = 0; i < NAT_SIZE; i++) {
+        if (nat_table->table[i].active) {
+            nat_entry_t entry = nat_table->table[i];
+
+            struct in_addr ext_ip, int_ip;
+            ext_ip.s_addr = entry.external.ip;
+            int_ip.s_addr = entry.internal.ip;
+            
+            char proto_name;
+            switch (entry.proto) {
+                case IPPROTO_ICMP:
+                    proto_name = "ICMP";
+                    break;
+                case IPPROTO_TCP:
+                    proto_name = "TCP";
+                    break;
+                case IPPROTO_UDP:
+                    proto_name = "UDP";
+                    break;
+            }
+
+            printf(" %19s | %21s | %19s | %21s | %8s \n", inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
+        }
+    }
+}*/
+
+void print_dhcp_table(void) {
+    printf("|-----|-------------------|----------------|-----------------------------|\n");
+    printf("| No. | MAC Address       | IP Address     | Lease Expiry                |\n");
+    printf("|-----|-------------------|----------------|-----------------------------|\n");
+    for (int i = 0; i < IP_POOL_SIZE; i++) {
+        if (ip_pool[i].mac_addr[0] != '\0') {
+            char *lease_str = ctime(&ip_pool[i].lease_expiry);
+            lease_str[strcspn(lease_str, "\n")] = 0; // Remove newline from ctime
+            printf("| %-3d | %-17s | %-14s | %-27s |\n", 
+                   (i + 1), 
+                   ip_pool[i].mac_addr, 
+                   ip_pool[i].ip_addr,
+                   lease_str);
+        }
+    }
+    printf("|-----|-------------------|----------------|-----------------------------|\n");
+}
+
+/*
+Indexing:
+0 -> print all 3 nat tables
+1 -> tcp
+2 -> udp
+3 -> icmp
+*/
+void print_nat_table(int index) {
+
+}
+
+/*
+    Takes an ip as a string. Like "8.8.8.8" or host name like "www.google.com"
+    Be careful! Code injection vulnerability...
+*/
+void ping(char *host) {
+    char command[64];
+    snprintf(command, sizeof(command), "ping -c 1 %s", host);
+
+    printf("Running command: %s\n", command);
+    int ret;
+    ret = system(command);
+    printf("Ping returned with status: %d\n", ret);
+}
+
+#define PING_PKT_SIZE 64
+
+// Checksum calculation
+unsigned short checksum(void *b, int len) {
+    unsigned short *buf = b;
+    unsigned int sum = 0;
+    for (; len > 1; len -= 2) sum += *buf++;
+    if (len == 1) sum += *(unsigned char*)buf;
+    sum = (sum >> 16) + (sum & 0xFFFF);
+    sum += (sum >> 16);
+    return ~sum;
+}
+
+void ping_sock(char *host) {
+    int sock;
+    struct sockaddr_in addr;
+    struct hostent *hname;
+
+    hname = gethostbyname(host);
+    if (!hname) { //Can't find hostname or IP
+        fprintf(stderr, "gethostbyname failed for '%s': %s\n", host, hstrerror(h_errno));
+        return;
+    }
+
+    addr.sin_family = hname->h_addrtype;
+    addr.sin_port = 0;
+    addr.sin_addr.s_addr = *(long*)hname->h_addr;
+
+    sock = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
+
+    struct timeval timeout;
+    timeout.tv_sec = 1;        // seconds
+    timeout.tv_usec = 0;       // microseconds
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)); // Timeout if fail
+
+    struct icmphdr icmp_hdr;
+    memset(&icmp_hdr, 0, sizeof(icmp_hdr));
+    icmp_hdr.type = ICMP_ECHO;
+    icmp_hdr.un.echo.id = getpid();
+    icmp_hdr.un.echo.sequence = 1;
+
+    char packet[PING_PKT_SIZE];
+    memset(packet, 0, sizeof(packet));
+    memcpy(packet, &icmp_hdr, sizeof(icmp_hdr));
+    icmp_hdr.checksum = checksum(packet, sizeof(packet));
+    memcpy(packet, &icmp_hdr, sizeof(icmp_hdr));
+
+    if (sendto(sock, packet, sizeof(packet), 0,
+               (struct sockaddr*)&addr, sizeof(addr)) <= 0) {
+        perror("sendto");
+        return;
+    }
+
+    socklen_t addr_len = sizeof(addr);
+    char recv_buf[1024];
+    if (recvfrom(sock, recv_buf, sizeof(recv_buf), 0,
+                 (struct sockaddr*)&addr, &addr_len) <= 0) {
+        perror("recvfrom");
+        return;
+    }
+
+    printf("Ping to %s: Success\n", host);
+    close(sock);
+
+}
+
+void *management_cli(void *) {
+    char q[128];
+    puts("Management application - Type 'exit' to exit");
+    puts("Type 'help' for help");
+    print_help();
+    while (1) {
+        printf("> ");
+        if (!fgets(q, sizeof(q), stdin)) break;  // Handle EOF (Ctrl+D)
+        
+        q[strcspn(q, "\n")] = 0;
+        for (int i = 0; q[i]; i++) {
+            q[i] = tolower(q[i]);
+        }
+        if (q[0] == '\0') {
+            continue;
+        }
+        else if (q[0] == '1') {
+            print_dhcp_table();
+        }
+        else if (q[0] == '2') {
+            printf("Enter an IP or Host to ping: \n");
+            fgets(q, sizeof(q), stdin);
+            size_t ln = strlen(q) - 1;
+            if (*q && q[ln] == '\n') //remove new line at the end 
+                q[ln] = '\0';
+            
+            ping_sock(q);
+            // Only allowing hard coded IP for google because otherwise code injection is possible.
+            //ping("8.8.8.8");
+        }
+        else if (strstr(q, "help")) { print_help(); }
+        else
+        if (strstr(q, "exit")) { puts("Goodbye"); break; }
+        else puts("I don't understand. Type 'help'");
+    }
+}
