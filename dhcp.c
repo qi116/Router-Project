@@ -18,6 +18,7 @@
 #include <string.h>
 #include "globals.h"
 #include "dhcp.h"
+#include "queue.h"
 
 
 
@@ -33,13 +34,15 @@ char* assign_ip(char *mac) {
         // printf("Already assigned an IP\n");
         return ip_pool[search_res].ip_addr; 
     }
-    if (next_available_ip < IP_POOL_SIZE) {
-        // printf("assigning an IP\n");
-        strcpy(ip_pool[next_available_ip].mac_addr, mac);
-        map_insert(&mac_to_ip_map, mac, next_available_ip);
-        return ip_pool[next_available_ip++].ip_addr;
+    if (isEmpty(ip_index_queue)) {
+        printf("No IP available\n");
+        return NULL;
     }
-    return NULL;  // No IP available
+        // printf("assigning an IP\n");
+    int ip_index = dequeue(ip_index_queue);
+    strcpy(ip_pool[ip_index].mac_addr, mac);
+    map_insert(&mac_to_ip_map, mac, ip_index);
+    return ip_pool[ip_index].ip_addr;
 }
 
 void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size) {
