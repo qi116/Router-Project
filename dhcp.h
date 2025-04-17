@@ -53,6 +53,6 @@ void send_dhcp_nak(int sockfd, struct dhcp_packet *packet, struct sockaddr_in *c
 void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_packet *packet);
 void print_hex(const char *buffer, int len);
 void print_mac_address(uint8_t *mac);
-extern void* handle_dhcp_server(void *arg);
+extern void* handle_dhcp_server(void *);
 
 #endif // DHCP_SERVER_H

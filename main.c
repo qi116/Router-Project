@@ -27,6 +27,8 @@
 #include <pthread.h>
 #include "dhcp.h"
 #include "globals.h"
+#include "management_app.h"
+
 
 
 
@@ -98,56 +100,5 @@ int main(int argc, char *argv[]) {
     
 }
 
-void print_help(void) {
-    puts("Available commands:");
-    puts("  help - Show this help message");
-    puts("  exit - Exit the management application");
-    puts("  1 - Show DHCP table");
 
-    // Add more commands as needed
-}
-
-void print_dhcp_table(void) {
-    printf("|-----|-------------------|----------------|-----------------------------|\n");
-    printf("| No. | MAC Address       | IP Address     | Lease Expiry                |\n");
-    printf("|-----|-------------------|----------------|-----------------------------|\n");
-    for (int i = 0; i < IP_POOL_SIZE; i++) {
-        if (ip_pool[i].mac_addr[0] != '\0') {
-            char *lease_str = ctime(&ip_pool[i].lease_expiry);
-            lease_str[strcspn(lease_str, "\n")] = 0; // Remove newline from ctime
-            printf("| %-3d | %-17s | %-14s | %-27s |\n", 
-                   (i + 1), 
-                   ip_pool[i].mac_addr, 
-                   ip_pool[i].ip_addr,
-                   lease_str);
-        }
-    }
-    printf("|-----|-------------------|----------------|-----------------------------|\n");
-}
-
-
-void *management_cli(void *) {
-    char q[128];
-    puts("Management application - Type 'exit' to exit");
-    puts("Type 'help' for help");
-    while (1) {
-        printf("> ");
-        if (!fgets(q, sizeof(q), stdin)) break;  // Handle EOF (Ctrl+D)
-        
-        q[strcspn(q, "\n")] = 0;
-        for (int i = 0; q[i]; i++) {
-            q[i] = tolower(q[i]);
-        }
-        if (q[0] == '\0') {
-            continue;
-        }
-        else if (q[0] == '1') {
-            print_dhcp_table();
-        }
-        else if (strstr(q, "help")) { print_help(); }
-        else
-        if (strstr(q, "exit")) { puts("Goodbye"); break; }
-        else puts("I don't understand. Type 'help'");
-    }
-}
 
