@@ -124,7 +124,12 @@ void send_packet(int socket, char *if_name, char *buff, int data_len) {
  *      - insocket: raw socket to the internal network
  *      - outsocket: raw socket to the internet 
  */
-void incoming_nat(int insocket, int outsocket) {
+void incoming_nat(void *args) {
+    // Obtain the insocket and outsocket from args
+    nat_args *nat_arg = (nat_args *) args;
+    int insocket = nat_arg->insocket;
+    int outsocket = nat_arg->outsocket;
+    
     char buff[ETH_FRAME_LEN];
     int len;
     struct sockaddr saddr;
@@ -150,23 +155,24 @@ void incoming_nat(int insocket, int outsocket) {
         struct iphdr *ip = (struct iphdr *) (buff + sizeof(struct ethhdr));
 
         // sanity check IPv4 address matches ours (maybe)
-
+        ip_port_id_t internal;
+        ip_port_id_t external;
+        ip_port_id_t int_ip_port;
+        uint16_t new_ip_checksum;
         // read and change transport headers
         switch (ip->protocol) {
             case IPPROTO_TCP: // TCP
                 struct tcphdr *tcp = (struct tchphdr *) ((char *) ip + ip->ihl * 4);
                 
                 // get ext dest port
-                ip_port_id_t internal;
                 internal.ip = ip->saddr;
                 internal.port_id = ntohs(tcp->source);
 
-                ip_port_id_t external;
                 external.ip = ip->daddr;
                 external.port_id = ntohs(tcp->dest); 
 
                 // translate to internal ip:port
-                ip_port_id_t int_ip_port = incoming_translation(&tcp_table, internal, external);
+                int_ip_port = incoming_translation(&tcp_table, internal, external);
                 if (int_ip_port.ip == 0 && int_ip_port.port_id == 0) {
                     // no entry in nat table, ignore
                     continue;
@@ -179,22 +185,20 @@ void incoming_nat(int insocket, int outsocket) {
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
-                uint16_t new_ip_checksum = ones_complement_checksum(&ip, ip->ihl * 4);
+                new_ip_checksum = ones_complement_checksum(&ip, ip->ihl * 4);
                 break;
             case IPPROTO_UDP: // UDP
                 struct udphdr *udp = (struct udp *) ((char *) ip + ip->ihl * 4);
                 
                 // get ext dest port
-                ip_port_id_t internal;
                 internal.ip = ip->saddr;
-                internal.port_id = ntohs(tcp->source);
+                internal.port_id = ntohs(udp->source);
 
-                ip_port_id_t external;
                 external.ip = ip->daddr;
-                external.port_id = ntohs(tcp->dest); 
+                external.port_id = ntohs(udp->dest); 
 
                 // translate to internal ip:port
-                ip_port_id_t int_ip_port = incoming_translation(&udp_table, internal, external);
+                int_ip_port = incoming_translation(&udp_table, internal, external);
                 if (int_ip_port.ip == 0 && int_ip_port.port_id == 0) {
                     // no entry in nat table, ignore
                     continue;
@@ -202,27 +206,25 @@ void incoming_nat(int insocket, int outsocket) {
 
                 // rewrite udp header
                 udp->dest = htons(int_ip_port.port_id);
-                uint16_t new_tcp_checksum = transport_checksum(&ip, udp, IPPROTO_UDP);
+                uint16_t new_udp_checksum = transport_checksum(&ip, udp, IPPROTO_UDP);
                 udp->check = htons(new_tcp_checksum);
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
-                uint16_t new_ip_checksum = ones_complement_checksum(&ip, ip->ihl * 4);
+                new_ip_checksum = ones_complement_checksum(&ip, ip->ihl * 4);
                 break;
             case IPPROTO_ICMP:
-                struct icmphdr *udp = (struct icmp *) ((char *) ip + ip->ihl * 4);
+                struct icmphdr *icmp = (struct icmp *) ((char *) ip + ip->ihl * 4);
                     
                 // get ext dest port
-                ip_port_id_t internal;
                 internal.ip = ip->saddr;
-                internal.port_id = ntohs(tcp->source);
+                internal.port_id = ntohs(icmp->un.echo.id);
 
-                ip_port_id_t external;
                 external.ip = ip->daddr;
-                external.port_id = ntohs(tcp->dest); 
+                external.port_id = ntohs(icmp->un.echo.id); 
 
                 // translate to internal ip:port
-                ip_port_id_t int_ip_port = incoming_translation(&udp_table, internal, external);
+                int_ip_port = incoming_translation(&udp_table, internal, external);
                 if (int_ip_port.ip == 0 && int_ip_port.port_id == 0) {
                     // no entry in nat table, ignore
                     continue;
@@ -230,7 +232,7 @@ void incoming_nat(int insocket, int outsocket) {
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
-                uint16_t new_ip_checksum = ones_complement_checksum(&ip, ip->ihl * 4);
+                new_ip_checksum = ones_complement_checksum(&ip, ip->ihl * 4);
                 break;
             default:
                 // do not process the packet
@@ -272,8 +274,12 @@ void incoming_nat(int insocket, int outsocket) {
  *      - insocket: raw socket to the internal network
  *      - outsocket: raw socket to the Internet 
  */
-void outgoing_nat(int insocket, int outsocket) {
-    // TODO 
+void outgoing_nat(void *args) {
+    // Obtain the insocket and outsocket from args
+    nat_args *nat_arg = (nat_args *) args;
+    int insocket = nat_arg->insocket;
+    int outsocket = nat_arg->outsocket;
+
     char buff[ETH_FRAME_LEN];
     struct sockaddr_in saddr;
     saddr.sin_family = AF_INET;
@@ -309,19 +315,21 @@ void outgoing_nat(int insocket, int outsocket) {
                 // TODO - translate internal IP and port to external port
                 // TODO - replace the source IP with public IP
                 // TODO - replace the source port with translated port
+                ip_port_id_t internal;
+                ip_port_id_t external;
+                ip_port_id_t ext_entry;
+
                 switch (ip->protocol) {
                     case IPPROTO_TCP:
                         struct tcphdr *tcp = (struct tcphdr *)((char *)ip+ip->ihl*4);
                         // check if internal IP + port is in NAT table
-                        ip_port_id_t internal;
                         internal.ip = ip->saddr;
                         internal.port_id = ntohs(tcp->source);
 
-                        ip_port_id_t external;
                         external.ip = ip->daddr;
                         external.port_id = ntohs(tcp->dest); 
 
-                        ip_port_id_t ext_entry = outgoing_translation(&tcp_table, IPPROTO_TCP, internal, external);
+                        ext_entry = outgoing_translation(&tcp_table, IPPROTO_TCP, internal, external);
                         if (ext_entry.ip == 0 && ext_entry.port_id == 0) {
                             // no entry in nat table, ignore
                             continue;
@@ -351,15 +359,13 @@ void outgoing_nat(int insocket, int outsocket) {
                     case IPPROTO_UDP:
                         struct udphdr *udp = (struct udphdr *)((char *)ip+ip->ihl*4);
                         // check if internal IP + port is in NAT table
-                        ip_port_id_t internal;
                         internal.ip = ip->saddr;
-                        internal.port_id = ntohs(tcp->source);
+                        internal.port_id = ntohs(udp->source);
 
-                        ip_port_id_t external;
                         external.ip = ip->daddr;
-                        external.port_id = ntohs(tcp->dest); 
+                        external.port_id = ntohs(udp->dest); 
 
-                        ip_port_id_t ext_entry = outgoing_translation(&udp_table, IPPROTO_UDP, internal, external);
+                        ext_entry = outgoing_translation(&udp_table, IPPROTO_UDP, internal, external);
                         if (ext_entry.ip == 0 && ext_entry.port_id == 0) {
                             // no entry in nat table, ignore
                             continue;
@@ -385,15 +391,13 @@ void outgoing_nat(int insocket, int outsocket) {
                         struct icmphdr *icmp = (struct icmphdr *)((char *)ip+ip->ihl*4);
                         if (icmp->type == ICMP_ECHOREPLY || icmp->type == ICMP_ECHO) {
                             // check if internal IP + port is in NAT table
-                            ip_port_id_t internal;
                             internal.ip = ip->saddr;
                             internal.port_id = ntohs(icmp->un.echo.id);
 
-                            ip_port_id_t external;
                             external.ip = ip->daddr;
                             external.port_id = ntohs(icmp->un.echo.id); 
 
-                            ip_port_id_t ext_entry = outgoing_translation(&udp_table, IPPROTO_UDP, internal, external);
+                            ext_entry = outgoing_translation(&udp_table, IPPROTO_UDP, internal, external);
                             if (ext_entry.ip == 0 && ext_entry.port_id == 0) {
                                 // no entry in nat table, ignore
                                 continue;
@@ -699,6 +703,22 @@ void test_tcp_checksum() {
 }
 
 int main() {
-    test_udp_checksum();
-    test_tcp_checksum();
+    int insocket = init_raw_socket(true);
+    int outsocket = init_raw_socket(false);
+
+    pthread_t nat_incoming_thread;
+    pthread_t nat_outgoing_thread;
+
+    nat_args incoming_args = {insocket, outsocket};
+    nat_args outgoing_args = {insocket, outsocket};
+
+    if (pthread_create(&nat_incoming_thread, NULL, incoming_nat, (void*)&incoming_args) != 0) { // Create thread 1
+        printf("Error creating thread 1\n");
+        exit(1);
+    }
+    if (pthread_create(&nat_outgoing_thread, NULL, outgoing_nat, (void*)&outgoing_args) != 0) { // Create thread 1
+        printf("Error creating thread 1\n");
+        exit(1);
+    }
+    pthread_join(nat_incoming_thread, NULL);
 }

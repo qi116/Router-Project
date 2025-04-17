@@ -7,6 +7,11 @@
 #include "utils.h"
 
 typedef struct {
+    int insocket;
+    int outsocket;
+} nat_args;
+
+typedef struct {
     uint32_t src;
     uint32_t dest;
     uint8_t zeroes;
@@ -17,8 +22,8 @@ typedef struct {
 uint16_t transport_checksum(struct iphdr *, void *, uint8_t);
 bool isDestInternal(uint32_t ip);
 void send_packet(int, char *, char *, int);
-void incoming_nat(int insocket, int outsocket);
-void outgoing_nat(int insocket, int outsocket);
+void incoming_nat(void *);
+void outgoing_nat(void *);
 void display_packet(uint8_t *, int);
 
 #endif // nat.h
