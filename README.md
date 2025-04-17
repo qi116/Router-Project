@@ -45,3 +45,9 @@ protocols via a raw socket), you must set the interface to "UP" and assign an IP
         - TBC
 
 
+## Design Decisions
+
+### Lease
+- Leases are defined when DHCP_REQUEST packets are received. 
+- Existing leases are checked and cleaned out when expired only when DHCP_REQUEST packets are received because that is the only time a lease matters.
+- When a DHCP_REQUEST is received, if a MAC to IP mapping exists already, the lease is renewed. This is renewed regardless of whether the lease is expired or not. 
