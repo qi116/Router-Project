@@ -108,19 +108,23 @@ void print_help(void) {
 }
 
 void print_dhcp_table(void) {
-    printf("|-----|-------------------|----------------|\n");
-    printf("| No. | MAC Address       | IP Address     |\n");
-    printf("|-----|-------------------|----------------|\n");
+    printf("|-----|-------------------|----------------|-----------------------------|\n");
+    printf("| No. | MAC Address       | IP Address     | Lease Expiry                |\n");
+    printf("|-----|-------------------|----------------|-----------------------------|\n");
     for (int i = 0; i < IP_POOL_SIZE; i++) {
         if (ip_pool[i].mac_addr[0] != '\0') {
-            printf("| %-3d | %-17s | %-14s |\n", 
+            char *lease_str = ctime(&ip_pool[i].lease_expiry);
+            lease_str[strcspn(lease_str, "\n")] = 0; // Remove newline from ctime
+            printf("| %-3d | %-17s | %-14s | %-27s |\n", 
                    (i + 1), 
                    ip_pool[i].mac_addr, 
-                   ip_pool[i].ip_addr);
+                   ip_pool[i].ip_addr,
+                   lease_str);
         }
     }
-    printf("|-----|-------------------|----------------|\n");
+    printf("|-----|-------------------|----------------|-----------------------------|\n");
 }
+
 
 void *management_cli(void *) {
     char q[128];

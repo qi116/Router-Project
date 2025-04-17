@@ -58,26 +58,41 @@ void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size) 
 }
 
 // Will iterate the mac_to_ip_map and clean up expired leases.
+// Just iterate the entirety of the hashmap's capacity
 void cleanup_expired_leases() {
     time_t now = time(NULL);
+    for (int i = 0; i < CAPACITY; i++) {
+        node_t *current = mac_to_ip_map.arr[i];
+        node_t *prev = NULL;
+        // loop through linked list at index
+        while (current != NULL) {
+            int index = current->table_index;
 
-    for (int i = 0; i < mac_to_ip_map.size; i++) {
-        if (mac_to_ip_map.entries[i].in_use) {
-            char *mac = mac_to_ip_map.entries[i].key;
-            int index = mac_to_ip_map.entries[i].value;
+            if (ip_pool[index].lease_expiry != 0 && ip_pool[index].lease_expiry < now) {
+                printf("Reclaiming expired lease: %s -> %s\n", current->key, ip_pool[index].ip_addr);
 
-            if (ip_pool[index].lease_expiry != 0 && now >= ip_pool[index].lease_expiry) {
-                printf("[INFO] Lease expired for MAC: %s, IP: %s — reclaiming IP\n", mac, ip_pool[index].ip_addr);
-
-                // Clear the IP slot
+                // Clear IP pool entry
                 ip_pool[index].mac_addr[0] = '\0';
                 ip_pool[index].lease_expiry = 0;
 
-                // Add index back to available queue
+                // Add IP index back to queue
                 enqueue(ip_index_queue, index);
 
                 // Remove from hashmap
-                map_remove(&mac_to_ip_map, mac);
+                if (prev == NULL) {
+                    mac_to_ip_map.arr[i] = current->next;
+                } else {
+                    prev->next = current->next;
+                }
+
+                node_t *to_free = current;
+                current = current->next;
+
+                free(to_free->key);
+                free(to_free);
+            } else {
+                prev = current;
+                current = current->next;
             }
         }
     }
