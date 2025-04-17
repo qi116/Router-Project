@@ -13,7 +13,10 @@
 #include <arpa/inet.h>
 #include "hash.h"
 #include "globals.h"
-
+#include <netinet/ip_icmp.h>
+#include <netdb.h>
+#include <arpa/inet.h>
+#include <sys/time.h>
 
 extern void *management_cli(void *);
 
