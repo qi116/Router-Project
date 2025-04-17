@@ -60,7 +60,8 @@ int main(int argc, char *argv[]) {
     socklen_t saddr_len = sizeof(saddr);
 
 
-    pthread_t management_app;
+    pthread_t management_app; 
+    
     pthread_t nat_incoming;
     pthread_t nat_outgoing;
     pthread_t dhcp_server;

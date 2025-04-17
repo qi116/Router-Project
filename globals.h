@@ -4,6 +4,7 @@
 #include "nat.h"
 #include <stdint.h>
 #include <pthread.h>
+#include <time.h>
 
 #define MAX_NAT_ENTRIES 65536
 
@@ -29,6 +30,8 @@ extern int next_available_ip;
 struct lease_entry {
     char mac_addr[18];
     char ip_addr[16];
+    uint32_t lease_expiry;
+    time_t current_time;
 };
 
 extern struct lease_entry ip_pool[IP_POOL_SIZE];

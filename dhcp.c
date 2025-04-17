@@ -217,14 +217,12 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pack
     if (inet_aton(entry.ip_addr, &requested_ip) == 0) {
         fprintf(stderr, "Invalid IP address: %s\n", entry.ip_addr);
         // handle error...
+
     }
     packet->yiaddr = requested_ip;
     
     printf("ip: %s\n", entry.ip_addr);
-    // struct lease_entry entry = ip_pool[table_index];
-    // packet->yiaddr.s_addr = inet_addr(entry.ip_addr); 
 
-    //packet->siaddr.saddr = ?? //also put this here when server IP is set.
 
     options[0] = 53;  // DHCP Message Type
     options[1] = 1;   // Length
@@ -245,6 +243,19 @@ void send_dhcp_ack(int sockfd, struct sockaddr_in *client_addr, struct dhcp_pack
 
     options[9] = 51;  // Lease Time
     options[10] = 4;
+
+
+    // Renewing lease entry
+    if (entry.lease_expiry < time(NULL)) {
+        time_t now = time(NULL);
+        printf("Lease expired for MAC: %s\n", mac_str);
+        printf("Current time: %s", ctime(&now));
+        printf("Lease expiry: %s", ctime(&entry.lease_expiry));
+    }
+    
+    // We should probably be used pointers
+    entry.lease_expiry = time(NULL) + LEASE_SECONDS + 5; // Add 5 seconds buffer
+    ip_pool[table_index] = entry; // Update the actual lease entry in the ip_pool
     *(uint32_t *)&options[11] = htonl(LEASE_SECONDS);//htonl(86400);  // Lease time (1 day)
 
     options[15] = 1;   // Subnet Mask
