@@ -176,9 +176,10 @@ void *management_cli(void *) {
             size_t ln = strlen(q) - 1;
             if (*q && q[ln] == '\n') //remove new line at the end 
                 q[ln] = '\0';
-            // Only allowing hard coded IP for google because otherwise code injection is possible.
+            
             ping_sock(q);
-            //ping_sock("8.8.8.8");
+            // Only allowing hard coded IP for google because otherwise code injection is possible.
+            //ping("8.8.8.8");
         }
         else if (strstr(q, "help")) { print_help(); }
         else
