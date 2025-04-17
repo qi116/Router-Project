@@ -5,6 +5,7 @@ void print_help(void) {
     puts("  help - Show this help message");
     puts("  exit - Exit the management application");
     puts("  1 - Show DHCP table");
+    puts("  2 - Ping 8.8.8.8");
 
     // Add more commands as needed
 }
@@ -70,6 +71,22 @@ void print_nat_table(int index) {
 
 }
 
+/*
+    Takes an ip as a string. Like "8.8.8.8"
+    Be careful! Code injection vulnerability...
+*/
+void ping(char *ip) {
+    char command[64];
+    snprintf(command, sizeof(command), "ping -c 1 %s", ip);
+
+    printf("Running command: %s\n", command);
+    int ret;
+    ret = system(command);
+    printf("Ping returned with status: %d\n", ret);
+}
+
+
+
 void *management_cli(void *) {
     char q[128];
     puts("Management application - Type 'exit' to exit");
@@ -88,6 +105,12 @@ void *management_cli(void *) {
         }
         else if (q[0] == '1') {
             print_dhcp_table();
+        }
+        else if (q[0] == '2') {
+            // printf("Enter an IP or Host to ping: \n");
+            // fgets(q, sizeof(q), stdin);
+            // Only allowing hard coded IP for google because otherwise code injection is possible.
+            ping("8.8.8.8");
         }
         else if (strstr(q, "help")) { print_help(); }
         else
