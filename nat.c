@@ -4,6 +4,7 @@
 #include "nat_table.h"
 #include "nat.h"
 #include "utils.h"
+#include "init.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -124,7 +125,7 @@ void send_packet(int socket, char *if_name, char *buff, int data_len) {
  *      - insocket: raw socket to the internal network
  *      - outsocket: raw socket to the internet 
  */
-void incoming_nat(void *args) {
+void *incoming_nat(void *args) {
     // Obtain the insocket and outsocket from args
     nat_args *nat_arg = (nat_args *) args;
     int insocket = nat_arg->insocket;
@@ -162,7 +163,7 @@ void incoming_nat(void *args) {
         // read and change transport headers
         switch (ip->protocol) {
             case IPPROTO_TCP: // TCP
-                struct tcphdr *tcp = (struct tchphdr *) ((char *) ip + ip->ihl * 4);
+                struct tcphdr *tcp = (struct tcphdr *) ((char *) ip + ip->ihl * 4);
                 
                 // get ext dest port
                 internal.ip = ip->saddr;
@@ -180,15 +181,15 @@ void incoming_nat(void *args) {
 
                 // rewrite tcp header
                 tcp->dest = htons(int_ip_port.port_id);
-                uint16_t new_tcp_checksum = transport_checksum(&ip, tcp, IPPROTO_TCP);
+                uint16_t new_tcp_checksum = transport_checksum(ip, tcp, IPPROTO_TCP);
                 tcp->check = htons(new_tcp_checksum);
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
-                new_ip_checksum = ones_complement_checksum(&ip, ip->ihl * 4);
+                new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
                 break;
             case IPPROTO_UDP: // UDP
-                struct udphdr *udp = (struct udp *) ((char *) ip + ip->ihl * 4);
+                struct udphdr *udp = (struct udphdr *) ((char *) ip + ip->ihl * 4);
                 
                 // get ext dest port
                 internal.ip = ip->saddr;
@@ -206,15 +207,15 @@ void incoming_nat(void *args) {
 
                 // rewrite udp header
                 udp->dest = htons(int_ip_port.port_id);
-                uint16_t new_udp_checksum = transport_checksum(&ip, udp, IPPROTO_UDP);
+                uint16_t new_udp_checksum = transport_checksum(ip, udp, IPPROTO_UDP);
                 udp->check = htons(new_tcp_checksum);
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
-                new_ip_checksum = ones_complement_checksum(&ip, ip->ihl * 4);
+                new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
                 break;
             case IPPROTO_ICMP:
-                struct icmphdr *icmp = (struct icmp *) ((char *) ip + ip->ihl * 4);
+                struct icmphdr *icmp = (struct icmphdr *) ((char *) ip + ip->ihl * 4);
                     
                 // get ext dest port
                 internal.ip = ip->saddr;
@@ -232,7 +233,7 @@ void incoming_nat(void *args) {
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
-                new_ip_checksum = ones_complement_checksum(&ip, ip->ihl * 4);
+                new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
                 break;
             default:
                 // do not process the packet
@@ -274,7 +275,7 @@ void incoming_nat(void *args) {
  *      - insocket: raw socket to the internal network
  *      - outsocket: raw socket to the Internet 
  */
-void outgoing_nat(void *args) {
+void *outgoing_nat(void *args) {
     // Obtain the insocket and outsocket from args
     nat_args *nat_arg = (nat_args *) args;
     int insocket = nat_arg->insocket;
@@ -287,7 +288,7 @@ void outgoing_nat(void *args) {
     socklen_t saddr_len = sizeof(saddr);
 
     while (true) {
-        int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, &saddr, (socklen_t *)&saddr_len);
+        int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, (struct sockaddr *) &saddr, (socklen_t *)&saddr_len);
     
         if (len < 0) {
             perror("recvfrom error");
@@ -431,9 +432,6 @@ void outgoing_nat(void *args) {
                 // TODO - send the packet to the outsocket
                 send_packet(insocket, INT_INTERFACE, buff, len);
             }
-        } else {
-            // discard/ignore
-            return;
         }
     }
 }

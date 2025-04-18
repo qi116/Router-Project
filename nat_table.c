@@ -52,7 +52,7 @@ ip_port_id_t error_ip_port_id() {
  * Initalizes or resets a nat_table_t
  */
 void init_nat_table(nat_table_t *nat_table) {
-    memset(&nat_table, 0, sizeof(nat_table_t));
+    memset(nat_table, 0, sizeof(nat_table_t));
 
     // initialize lookup hashmaps
     init_map(&nat_table->int_lookup);
@@ -91,7 +91,7 @@ void dump_nat_table(nat_table_t *nat_table) {
             ext_ip.s_addr = entry.external.ip;
             int_ip.s_addr = entry.internal.ip;
             
-            char proto_name;
+            char *proto_name;
             switch (entry.proto) {
                 case IPPROTO_ICMP:
                     proto_name = "ICMP";
