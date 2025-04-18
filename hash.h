@@ -18,7 +18,7 @@ typedef struct {
     node_t *arr[CAPACITY];
 } hashmap_t;
 
-extern pthread_rwlock_t nat_lock;
+// extern pthread_rwlock_t nat_lock;
 
 int hash(char *key);
 void init_map(hashmap_t *map);

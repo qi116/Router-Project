@@ -8,6 +8,7 @@
 #include <stdbool.h>
 
 // queue for dhcp stuff
+
 typedef struct Node {
     int data; 
     struct Node* next;
@@ -27,6 +28,7 @@ int peek(Queue* queue);
 void destroyQueue(Queue* queue);
 
 // queue for nat_table stuff
+
 #define MAX_QUEUE 1024
 
 typedef struct {
