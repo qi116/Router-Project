@@ -154,6 +154,7 @@ int get_mac_from_ip(const char *iface, uint32_t ip, unsigned char mac[6]) {
     sin->sin_addr.s_addr = ip;
 
     strncpy(req.arp_dev, iface, IFNAMSIZ - 1);
+    req.arp_dev[IFNAMSIZ - 1] = '\0';
 
     sockfd = socket(AF_INET, SOCK_DGRAM, 0);
     if (sockfd < 0) {
@@ -174,6 +175,7 @@ int get_mac_from_ip(const char *iface, uint32_t ip, unsigned char mac[6]) {
     }
 
     memcpy(mac, req.arp_ha.sa_data, 6);
+    printf("mac address: %x\n", mac);
     close(sockfd);
     return 0;
 }
@@ -183,8 +185,23 @@ void init_gateway_mac() {
     unsigned char mac[6];
     int outcome;
     do {
+        // TODO - get the correct default gateway
         uint32_t gw_ip = get_default_gateway();
-        outcome = get_mac_from_ip(EXT_INTERFACE, gw_ip, mac) == 0;
+        // uint32_t gw_ip = htonl(0x0A00020F);
+        struct in_addr _in;
+        _in.s_addr = gw_ip;
+        printf("External IP is %s\n", inet_ntoa(_in));
+
+        struct in_addr addr;
+        addr.s_addr = gw_ip;
+        char *gw_ip_str = inet_ntoa(addr);
+
+        // Send one ping (non-blocking)
+        char ping_cmd[64];
+        snprintf(ping_cmd, sizeof(ping_cmd), "ping -c 1 -W 1 %s > /dev/null", gw_ip_str);
+        system(ping_cmd);
+
+        outcome = get_mac_from_ip(EXT_INTERFACE, gw_ip, mac);
     } while (outcome != 0);
     
     // store the mac address in gateway_mac

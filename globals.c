@@ -13,7 +13,7 @@
 
 // shared variables for hash table
 uint32_t public_ip; // TODO - update with public ip of router
-uint32_t internal_ip = 0x0a000001;
+uint32_t internal_ip;
 uint32_t subnet_mask = 0x000F;      // suffix set to last octet (/8)
 unsigned char gateway_mac[6]; 
 

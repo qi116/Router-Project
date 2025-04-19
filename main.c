@@ -35,13 +35,26 @@
 
 int main() {
     // initialize raw sockets
+    printf("Attempt to set up the in and out raw sockets\n");
+
     int insocket = init_raw_socket(true);
     int outsocket = init_raw_socket(false);
 
-    // TODO - sockaddr stuff might not be necessary 
-    // struct sockaddr_in saddr;
-    // int len;
-    // socklen_t saddr_len = sizeof(saddr);
+    // Initialize public variables
+    printf("Attempt to obtain the gateway mac address\n");
+    init_gateway_mac();
+    printf("Obtained the gateway mac address\n");
+    public_ip = get_ip(EXT_INTERFACE);
+    printf("Obtained the external IP address of ther router\n");
+    // TODO - this currently sets the internal interface IP
+    set_ip(INT_INTERFACE, htonl(0x0A000001));
+    internal_ip = htonl(0x0A000001);
+    printf("Set the internal IP address of the router\n");
+    // init the hash tables
+    init_nat_table(&tcp_table);
+    init_nat_table(&udp_table);
+    init_nat_table(&icmp_table);
+    printf("Initalized the nat tables\n");
 
     // initialize threads 
     pthread_t management_app;

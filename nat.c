@@ -149,6 +149,9 @@ void *incoming_nat(void *args) {
             continue;
         }
 
+        // displays the initial pakcet
+        // display_packet(buff);
+
         // read ip headers
         struct iphdr *ip = (struct iphdr *) (buff + sizeof(struct ethhdr));
 
@@ -293,7 +296,7 @@ void *outgoing_nat(void *args) {
         int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, (struct sockaddr *) &saddr, (socklen_t *)&saddr_len);
     
         // display the packet
-        display_packet(buff);
+        // display_packet(buff);
 
         if (len < 0) {
             perror("recvfrom error");
@@ -321,6 +324,8 @@ void *outgoing_nat(void *args) {
                 // TODO - translate internal IP and port to external port
                 // TODO - replace the source IP with public IP
                 // TODO - replace the source port with translated port
+                // display_packet(buff);
+                
                 ip_port_id_t internal;
                 ip_port_id_t external;
                 ip_port_id_t ext_entry;
