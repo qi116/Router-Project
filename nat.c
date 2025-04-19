@@ -137,11 +137,8 @@ void *incoming_nat(void *args) {
     int saddr_len = sizeof(saddr);
     memset(buff, 0, ETH_FRAME_LEN);
 
-    struct sockaddr_ll sll;
-    int addr_len = sizeof(sll);
-
     // repeatedly reads next packet from the internet
-    while ((len = recvfrom(insocket, buff, 1500, 0, &saddr, (socklen_t *) &saddr_len)) > 0) {
+    while ((len = recvfrom(outsocket, buff, 1500, 0, &saddr, (socklen_t *) &saddr_len)) > 0) {
         struct ethhdr *eth = (struct ethhdr *) (buff);
 
         // sanity check ethernet MAC address (maybe)
@@ -187,6 +184,7 @@ void *incoming_nat(void *args) {
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
                 new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
+                ip->check = new_ip_checksum;
                 break;
             case IPPROTO_UDP: // UDP
                 struct udphdr *udp = (struct udphdr *) ((char *) ip + ip->ihl * 4);
@@ -208,11 +206,12 @@ void *incoming_nat(void *args) {
                 // rewrite udp header
                 udp->dest = htons(int_ip_port.port_id);
                 uint16_t new_udp_checksum = transport_checksum(ip, udp, IPPROTO_UDP);
-                udp->check = htons(new_tcp_checksum);
+                udp->check = htons(new_udp_checksum);
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
                 new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
+                ip->check = new_ip_checksum;
                 break;
             case IPPROTO_ICMP:
                 struct icmphdr *icmp = (struct icmphdr *) ((char *) ip + ip->ihl * 4);
@@ -234,6 +233,8 @@ void *incoming_nat(void *args) {
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
                 new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
+                ip->check = new_ip_checksum;
+
                 break;
             default:
                 // do not process the packet
@@ -241,18 +242,19 @@ void *incoming_nat(void *args) {
         }
 
         // display the packet
-        display_packet(buff, len);
+        display_packet(buff);
 
         // send the packet to the insocket
         send_packet(insocket, INT_INTERFACE, buff, len);
     }
 
-    if (len < 0) {
-        perror("recvfrom");
-        exit(1);
-    } else {
-        printf("socket closed");
-    }
+    // if (len < 0) {
+    //     perror("recvfrom");
+    //     exit(1);
+    // } else {
+    //     printf("socket closed");
+    // }
+    return NULL;
 }
 
 
@@ -290,6 +292,9 @@ void *outgoing_nat(void *args) {
     while (true) {
         int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, (struct sockaddr *) &saddr, (socklen_t *)&saddr_len);
     
+        // display the packet
+        display_packet(buff);
+
         if (len < 0) {
             perror("recvfrom error");
             exit(1);
@@ -307,7 +312,7 @@ void *outgoing_nat(void *args) {
             // check if the destination is in the internal network (insocket)
             if (isDestInternal(ip->daddr)) {
                 // TODO - send to insocket
-
+                continue;
             }
             else {
                 // send to internet (outsocket)
@@ -427,13 +432,14 @@ void *outgoing_nat(void *args) {
                         continue;
                 }
                 // display the packet
-                display_packet(buff, len);
+                display_packet(buff);
 
                 // TODO - send the packet to the outsocket
-                send_packet(insocket, INT_INTERFACE, buff, len);
+                send_packet(outsocket, INT_INTERFACE, buff, len);
             }
         }
     }
+    return NULL;
 }
 
 /**
@@ -441,7 +447,7 @@ void *outgoing_nat(void *args) {
  * 
  * Takes the entire ethernet frame, and the total length of the frame
  */
-void display_packet(uint8_t *buff, int data_len) {
+void display_packet(char *buff) {
     struct ethhdr *p = (struct ethhdr *) buff;
         printf("dst=%.2X:%.2X:%.2X:%.2X:%.2X:%.2X\t", 
                 p->h_dest[0], p->h_dest[1], p->h_dest[2], p->h_dest[3], p->h_dest[4], p->h_dest[5]);
@@ -519,7 +525,7 @@ void display_packet(uint8_t *buff, int data_len) {
                         flags[len - 1] = '\0';  // Replace last comma with null terminator
                     }
                    
-                    printf("Flags=%s\tpay="); 
+                    printf("Flags=%s\tpay=", flags); 
                     // print the payload
                     unsigned char *payload = (unsigned char *)tcp + tcp->doff * 4;
                     
@@ -622,7 +628,7 @@ void test_udp_checksum() {
     ip.saddr = inet_addr("127.0.0.1");
     ip.daddr = inet_addr("127.0.0.1");
 
-    uint8_t *hdr = (uint8_t *)&ip;
+    // uint8_t *hdr = (uint8_t *)&ip;
     uint16_t ip_checksum = ones_complement_checksum(&ip, sizeof(struct iphdr));
 
     // UDP Header
@@ -679,7 +685,7 @@ void test_tcp_checksum() {
     tcp.window = htons(64240);
     tcp.check = 0;
 
-    uint8_t *hdr = (uint8_t *)&tcp;
+    // uint8_t *hdr = (uint8_t *)&tcp;
 
     // Allocate and copy TCP header + payload
     size_t tcp_seg_len = sizeof(struct tcphdr) + payload_len;
@@ -698,25 +704,27 @@ void test_tcp_checksum() {
     assert(checksum == 0xc6fc);
     // Clean up
     free(tcp_segment);
+
+    return;
 }
 
-int main() {
-    int insocket = init_raw_socket(true);
-    int outsocket = init_raw_socket(false);
+// int main() {
+//     int insocket = init_raw_socket(true);
+//     int outsocket = init_raw_socket(false);
 
-    pthread_t nat_incoming_thread;
-    pthread_t nat_outgoing_thread;
+//     pthread_t nat_incoming_thread;
+//     pthread_t nat_outgoing_thread;
 
-    nat_args incoming_args = {insocket, outsocket};
-    nat_args outgoing_args = {insocket, outsocket};
+//     nat_args incoming_args = {insocket, outsocket};
+//     nat_args outgoing_args = {insocket, outsocket};
 
-    if (pthread_create(&nat_incoming_thread, NULL, incoming_nat, (void*)&incoming_args) != 0) { // Create thread 1
-        printf("Error creating thread 1\n");
-        exit(1);
-    }
-    if (pthread_create(&nat_outgoing_thread, NULL, outgoing_nat, (void*)&outgoing_args) != 0) { // Create thread 1
-        printf("Error creating thread 1\n");
-        exit(1);
-    }
-    pthread_join(nat_incoming_thread, NULL);
-}
+//     if (pthread_create(&nat_incoming_thread, NULL, incoming_nat, (void*)&incoming_args) != 0) { // Create thread 1
+//         printf("Error creating thread 1\n");
+//         exit(1);
+//     }
+//     if (pthread_create(&nat_outgoing_thread, NULL, outgoing_nat, (void*)&outgoing_args) != 0) { // Create thread 1
+//         printf("Error creating thread 1\n");
+//         exit(1);
+//     }
+//     pthread_join(nat_incoming_thread, NULL);
+// }

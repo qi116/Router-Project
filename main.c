@@ -6,6 +6,7 @@
 
 #include "init.h"
 #include "utils.h"
+#include "nat.h"
 
 /* udprecv.c - main */
 #include <stdio.h>
@@ -32,29 +33,26 @@
 #include "management_app.h"
 
 
-int main(int argc, char *argv[]) {
+int main() {
     // initialize raw sockets
     int insocket = init_raw_socket(true);
     int outsocket = init_raw_socket(false);
 
     // TODO - sockaddr stuff might not be necessary 
-    struct sockaddr_in saddr;
-    int len;
-    socklen_t saddr_len = sizeof(saddr);
+    // struct sockaddr_in saddr;
+    // int len;
+    // socklen_t saddr_len = sizeof(saddr);
 
     // initialize threads 
     pthread_t management_app;
-    pthread_t nat_incoming;
-    pthread_t nat_outgoing;
+    pthread_t nat_incoming_thread;
+    pthread_t nat_outgoing_thread;
     pthread_t dhcp_server;
 
     printf("Starting up router \n");
 
-    printf("Nat incoming server \n");
-    // Add nat incoming server function that takes saddr
-
-    printf("Nat outgoing server \n");
-    // Add nat outgoing server function 
+    nat_args incoming_args = {insocket, outsocket};
+    nat_args outgoing_args = {insocket, outsocket};
 
     printf("DHCP server \n");
     if (pthread_create(&dhcp_server, NULL, handle_dhcp_server, NULL) != 0) { // Create thread 1
@@ -62,6 +60,19 @@ int main(int argc, char *argv[]) {
         exit(1);
     }
     // Add dhcp server function
+    printf("Nat incoming server \n");
+    // Add nat incoming server function that takes saddr
+    if (pthread_create(&nat_incoming_thread, NULL, incoming_nat, (void*)&incoming_args) != 0) { // Create thread 1
+        printf("Error creating thread 1\n");
+        exit(1);
+    }
+    
+    printf("Nat outgoing server \n");
+    // Add nat outgoing server function 
+    if (pthread_create(&nat_outgoing_thread, NULL, outgoing_nat, (void*)&outgoing_args) != 0) { // Create thread 1
+        printf("Error creating thread 1\n");
+        exit(1);
+    }
 
     printf("Management application \n");
     // Add management application function
@@ -70,6 +81,8 @@ int main(int argc, char *argv[]) {
         exit(1);
     }
     pthread_join(dhcp_server, NULL);
+    pthread_join(nat_incoming_thread, NULL);
+    pthread_join(nat_outgoing_thread, NULL);
     pthread_join(management_app, NULL);
     
 }

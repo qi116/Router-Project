@@ -30,7 +30,7 @@
  */
 int init_raw_socket(bool internal) {
     int	rawsock;		/* socket descriptior			*/
-	char	ch;		/* Character to print			*/
+	// char	ch;		/* Character to print			*/
 
 	/* Allocate a raw socket */
     //rawsock = socket(0, SOCK_RAW, 0);
@@ -40,7 +40,7 @@ int init_raw_socket(bool internal) {
 		exit(1);
 	}
 	/* Bind the socket */
-    struct sockaddr saddr; // commong socket getting incoming messages 
+    // struct sockaddr saddr; // commong socket getting incoming messages 
     struct ifreq myreq;
 
     if (!internal)
@@ -260,7 +260,7 @@ void get_set_ip_test() {
     printf("The ip address is %s\n", inet_ntoa(in));
 }
 
-int main() {
-    // init_socket(true);
-    init_gateway_mac();
-}
+// int main() {
+//     // init_socket(true);
+//     init_gateway_mac();
+// }
