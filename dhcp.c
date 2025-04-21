@@ -341,8 +341,7 @@ void print_mac_address(uint8_t *mac) {
            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 }
 
-void *handle_dhcp_server(void *arg) {
-
+void *handle_dhcp_server() {
     int sockfd;
     struct sockaddr_in server_addr, client_addr;
     socklen_t client_len = sizeof(client_addr);

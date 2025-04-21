@@ -68,7 +68,7 @@ Indexing:
 3 -> icmp
 */
 void print_nat_table(int index) {
-
+    printf("%d\n", index);
 }
 
 /*
@@ -186,4 +186,6 @@ void *management_cli(void *) {
         if (strstr(q, "exit")) { puts("Goodbye"); break; }
         else puts("I don't understand. Type 'help'");
     }
+
+    return NULL;
 }

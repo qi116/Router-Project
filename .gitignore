@@ -1,5 +1,8 @@
 .vscode
 
+# obj files directory
+/obj
+
 # Prerequisites
 *.d
 

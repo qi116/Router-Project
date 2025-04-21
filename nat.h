@@ -1,20 +1,29 @@
-
-#include "utils.h"
+// nat.h
 #ifndef NAT_H
 #define NAT_H
 
 #include <stdint.h>
+#include <stdlib.h>
+#include "utils.h"
 
-// define NAT table entry
 typedef struct {
-    uint16_t public_ip;
-    uint16_t private_ip;
-    uint8_t public_port;
-    uint8_t private_port;
-    // TODO - extra parameters if necessary
-} nat_entry_t;
+    int insocket;
+    int outsocket;
+} nat_args;
 
-void incoming_nat(int insocket, int outsocket);
-void outgoing_nat(int insocket, int outsocket);
+typedef struct {
+    uint32_t src;
+    uint32_t dest;
+    uint8_t zeroes;
+    uint8_t proto;
+    uint16_t protolen;
+} pseudo_header;
+
+uint16_t transport_checksum(struct iphdr *, void *, uint8_t);
+bool isDestInternal(uint32_t ip);
+void send_packet(int, char *, char *, int);
+void *incoming_nat(void *);
+void *outgoing_nat(void *);
+void display_packet(char *);
 
 #endif // nat.h

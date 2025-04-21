@@ -39,6 +39,8 @@ void map_insert(hashmap_t *map, char *key, int table_index) {
         new_node->next = map->arr[hash_key];
         map->arr[hash_key] = new_node;
     }
+
+    map->size++;
 }
 
 int map_search(hashmap_t *map, char *key) {
@@ -76,6 +78,8 @@ void map_delete(hashmap_t *map, char *key) {
         prev = cur;
         cur = cur->next;
     }
+
+    map->size--;
 }
 
 void basic_hashmap_tests() {

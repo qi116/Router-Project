@@ -1,6 +1,8 @@
 #ifndef HASH_H
 #define HASH_H
 
+#include <pthread.h>
+
 #define CAPACITY 211
 
 // struct name necessary for recursive structure
@@ -15,6 +17,8 @@ typedef struct {
     int size;
     node_t *arr[CAPACITY];
 } hashmap_t;
+
+// extern pthread_rwlock_t nat_lock;
 
 int hash(char *key);
 void init_map(hashmap_t *map);

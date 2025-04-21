@@ -7,14 +7,19 @@
 #include <pthread.h>
 #include "queue.h"
 
+#include <pthread.h>
+
 // TODO - define globally shared variables
 
 // shared variables for hash table
-uint16_t public_ip;
-nat_entry_t nat_table[MAX_NAT_ENTRIES];
+uint32_t public_ip; // TODO - update with public ip of router
+uint32_t internal_ip;
+uint32_t subnet_mask = 0x000F;      // suffix set to last octet (/8)
+unsigned char gateway_mac[6]; 
 
-hashmap_t int_lookup;
-int ext_lookup[MAX_NAT_ENTRIES];
+nat_table_t udp_table;
+nat_table_t tcp_table;
+nat_table_t icmp_table;
 
 // TODO - all locks
 // pthread_rwlock_t nat_lock = PTHREAD_RWLOCK_INITIALIZER;
