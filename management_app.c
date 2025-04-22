@@ -250,7 +250,7 @@ void *management_cli(void *) {
                 printf("Invalid index!!\n");
                 continue;
             }
-            
+            printf("Table size: %d\n", table.active_entries);
             int out = remove_entry(&table, ind_num);
             if (out == 0) {
                 printf("Successfully removed element at index: %d\n", ind_num);
@@ -261,6 +261,9 @@ void *management_cli(void *) {
             else {
                 printf("Error in remove_entry()\n");
             }
+            printf("Active check: %d\n", table.table[ind_num].active);
+            printf("New Table size: %d", table.active_entries);
+
         }
         else if (strstr(q, "help")) { print_help(); }
         else if (strstr(q, "exit")) { 

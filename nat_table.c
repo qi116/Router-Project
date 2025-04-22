@@ -184,6 +184,7 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_p
 
     // populate entry in nat_table
     entry = &nat_table->table[table_idx];
+    if (nat_table == &udp_table) printf("Add entry called! Index: %d\n", table_idx);
     entry->active = true;
     entry->last_used = time(NULL);
     entry->proto = proto;
@@ -230,7 +231,7 @@ int remove_entry(nat_table_t *nat_table, int table_idx) {
 
     // delete data from nat_table
     memset(entry, 0, sizeof(nat_entry_t));
-
+    printf("memset!\n");
     // set active to false to remove (sanity check)
     entry->active = false;
 
