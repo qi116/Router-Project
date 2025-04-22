@@ -28,7 +28,6 @@ void print_nat_table(nat_table_t *nat_table) {
     printf(" Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | Protocol \n");
     printf("------------------------------------------------------------------------------------------------------\n");
 
-
     for (int i = 0; i < NAT_SIZE; i++) {
         if (nat_table->table[i].active) {
             nat_entry_t entry = nat_table->table[i];
@@ -36,7 +35,6 @@ void print_nat_table(nat_table_t *nat_table) {
             struct in_addr ext_ip, int_ip;
             ext_ip.s_addr = entry.external.ip;
             int_ip.s_addr = entry.internal.ip;
-            
             char * proto_name;
             switch (entry.proto) {
                 case IPPROTO_ICMP:
@@ -50,7 +48,7 @@ void print_nat_table(nat_table_t *nat_table) {
                     break;
             }
 
-            printf(" %19s | %21s | %19s | %21s | %8s \n", inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
+            printf(" %19s | %21d | %19s | %21d | %8s \n", inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
         }
     }
 }
@@ -189,11 +187,11 @@ void *management_cli(void *) {
             print_nat_table(&udp_table);
         }
         else if(q[0] == '4') {
-            printf("UDP NAT Table: \n");
+            printf("TCP NAT Table: \n");
             print_nat_table(&tcp_table);
         }
         else if(q[0] == '5') {
-            printf("UDP NAT Table: \n");
+            printf("ICMP NAT Table: \n");
             print_nat_table(&icmp_table);
         }
         else if (strstr(q, "help")) { print_help(); }

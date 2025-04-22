@@ -50,7 +50,7 @@ int main() {
     public_ip = ntohl(get_ip(EXT_INTERFACE));
     printf("Obtained the external IP address of ther router\n");
     // TODO - this currently sets the internal interface IP
-    set_ip(INT_INTERFACE, htonl(0x0A000001));
+    set_ip(INT_INTERFACE, htonl(0x0A000001)); // This sets the internal interface of Router to 10.0.0.1
     internal_ip = htonl(0x0A000001);
     printf("Set the internal IP address of the router\n");
     // init the hash tables
