@@ -69,7 +69,7 @@ void cleanup_expired_leases() {
             int index = current->table_index;
 
             if (ip_pool[index].lease_expiry != 0 && ip_pool[index].lease_expiry < now) {
-                printf("Reclaiming expired lease: %s -> %s\n", current->key, ip_pool[index].ip_addr);
+                // printf("Reclaiming expired lease: %s -> %s\n", current->key, ip_pool[index].ip_addr);
 
                 // Clear IP pool entry
                 ip_pool[index].mac_addr[0] = '\0';
@@ -116,7 +116,7 @@ void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
 
     char *offered_ip = assign_ip(mac_str);
     if (!offered_ip) {
-        printf("No available IPs\n");
+        // printf("No available IPs\n");
         return;
     }
     // printf("Offering: %s\n", offered_ip);
@@ -172,12 +172,12 @@ void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
         perror("Error in sending DHCPOFFER");
     }
     else {
-        printf("Sent: DHCPOFFER with IP %s\n", offered_ip);
+        // printf("Sent: DHCPOFFER with IP %s\n", offered_ip);
     }
 }
 
 void send_dhcp_nak(int sockfd, struct dhcp_packet *packet, struct sockaddr_in *client_addr) {
-    printf("No IP assigned to this MAC address\n");
+    // printf("No IP assigned to this MAC address\n");
 
     uint8_t *options = packet->options;
     memset(options, 0, 255);
@@ -219,7 +219,7 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
         uint8_t opt_len = packet->options[i + 1];
         if (opt_type == 50 && opt_len == 4) {
             memcpy(&requested_ip.s_addr, &packet->options[i + 2], 4);
-            printf("Client requested IP: %s\n", inet_ntoa(requested_ip));
+            // printf("Client requested IP: %s\n", inet_ntoa(requested_ip));
             requested_ip_found = 1;
         }
         i += 2 + opt_len;
@@ -266,7 +266,7 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     }
     packet->yiaddr = requested_ip;
     
-    printf("ip: %s\n", entry.ip_addr);
+    // printf("ip: %s\n", entry.ip_addr);
 
 
     options[0] = 53;  // DHCP Message Type
@@ -293,8 +293,8 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     // Renewing lease entry
     if (entry.lease_expiry < time(NULL)) {
         time_t now = time(NULL);
-        printf("Lease expired for MAC: %s\n", mac_str);
-        printf("Current time: %s", ctime(&now));
+        // printf("Lease expired for MAC: %s\n", mac_str);
+        // printf("Current time: %s", ctime(&now));
         printf("Lease expiry: %s", ctime((time_t *) &entry.lease_expiry));
     }
     
@@ -330,10 +330,10 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
 
 void print_hex(const char *buffer, int len) {
     for (int i = 0; i < len; i++) {
-        printf("%02X ", (unsigned char)buffer[i]);
+        // printf("%02X ", (unsigned char)buffer[i]);
         if ((i + 1) % 16 == 0) printf("\n");
     }
-    printf("\n");
+    // printf("\n");
 }
 
 void print_mac_address(uint8_t *mac) {
@@ -390,7 +390,7 @@ void *handle_dhcp_server() {
         int recv_len = recvfrom(sockfd, buffer, BUFFER_SIZE, 0, (struct sockaddr *)&client_addr, &client_len);
         if (recv_len > 0) {
             buffer[recv_len] = '\0';
-            printf("Received packet of length: %d\n", recv_len);
+            // printf("Received packet of length: %d\n", recv_len);
             // print_hex(buffer, recv_len);
 
             struct dhcp_packet *dhcp = (struct dhcp_packet *) buffer;
@@ -399,7 +399,7 @@ void *handle_dhcp_server() {
                 continue;
             }
 
-            printf("Valid DHCP Packet\n");
+            // printf("Valid DHCP Packet\n");
             // Check if it's a DISCOVER (Option 53, value 1)
             /*
                 max length 312: https://networkengineering.stackexchange.com/questions/60597/dhcp-options-field
@@ -418,23 +418,19 @@ void *handle_dhcp_server() {
                 uint8_t opt_len = dhcp->options[i + 1];
                 // // Validate option length to prevent overflow
                 // // We only need to worry about option lengths of 
-                // if (i + 2 + opt_len > 312) {
-                //     printf("Invalid option length: %d\n", opt_len);
-                //     break;
-                // }
-                // Check for DHCP Message Type (53) with length 1
+
                 if (opt_type == 53 && opt_len == 1) {
                     uint8_t msg_type = dhcp->options[i + 2];
-                    printf("DHCP Message Type: %d\n", msg_type);
+                    // printf("DHCP Message Type: %d\n", msg_type);
                     if (msg_type == DHCP_DISCOVER) {
                         printf("Received DHCP DISCOVER\n");
-                        printf("From: %s cIP: %s yIP: %s sIP: %s\n", inet_ntoa(client_addr.sin_addr), inet_ntoa(dhcp->ciaddr), inet_ntoa(dhcp->yiaddr), inet_ntoa(dhcp->siaddr));
-                        print_mac_address(dhcp->chaddr);
+                        // printf("From: %s cIP: %s yIP: %s sIP: %s\n", inet_ntoa(client_addr.sin_addr), inet_ntoa(dhcp->ciaddr), inet_ntoa(dhcp->yiaddr), inet_ntoa(dhcp->siaddr));
+                        // print_mac_address(dhcp->chaddr);
 
                         send_dhcp_offer(sockfd, dhcp);
                     }
                     else if (msg_type == DHCP_REQUEST) {
-                        printf("Received DHCP REQUEST\n");
+                        // printf("Received DHCP REQUEST\n");
                         print_mac_address(dhcp->chaddr);
 
                         // Extract the requested IP (option 50)
@@ -447,7 +443,7 @@ void *handle_dhcp_server() {
                                 break;
                             }
                         }
-                        printf("requested: %s\n", requested_ip);
+                        // printf("requested: %s\n", requested_ip);
 
                         send_dhcp_ack(sockfd, dhcp);
                     }
