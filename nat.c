@@ -100,10 +100,16 @@ bool isDestInternal(uint32_t ip) {
  */
 
 void send_packet(int socket, char *if_name, char *buff, int data_len) {
+    struct ethhdr *eth = (struct ethhdr *) (buff);
+
     struct sockaddr_ll sll;
     sll.sll_family = AF_PACKET;
     sll.sll_protocol = htons(ETH_P_ALL);
     sll.sll_ifindex = if_nametoindex(if_name);
+    sll.sll_halen = ETH_ALEN;
+    for (int i = 0; i < ETH_ALEN; i++) {
+        sll.sll_addr[i] = eth->h_dest[i];
+    }
 
     sendto(socket, buff, data_len, 0, (struct sockaddr *) &sll, sizeof(sll));
 }
@@ -141,6 +147,8 @@ void *incoming_nat(void *args) {
     while ((len = recvfrom(outsocket, buff, 1500, 0, &saddr, (socklen_t *) &saddr_len)) > 0) {
         struct ethhdr *eth = (struct ethhdr *) (buff);
 
+    	printf("incoming\n");
+
         // sanity check ethernet MAC address (maybe)
         
         // check if IPv4 packet
@@ -150,7 +158,7 @@ void *incoming_nat(void *args) {
         }
 
         // displays the initial pakcet
-        // display_packet(buff);
+        display_packet(buff);
 
         // read ip headers
         struct iphdr *ip = (struct iphdr *) (buff + sizeof(struct ethhdr));
@@ -294,9 +302,10 @@ void *outgoing_nat(void *args) {
 
     while (true) {
         int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, (struct sockaddr *) &saddr, (socklen_t *)&saddr_len);
-    
+    	
+	    printf("outgoing\n");
         // display the packet
-        // display_packet(buff);
+        display_packet(buff);
 
         if (len < 0) {
             perror("recvfrom error");
@@ -304,7 +313,7 @@ void *outgoing_nat(void *args) {
         }
 
         struct ethhdr *eth = (struct ethhdr *) buff;
-        // TODO - do we need to check if destination MAC address is the router? 
+        // TODO - do we need to check if destination MAC address is the router?
 
         uint16_t proto = ntohs(eth->h_proto); 
         if (proto == 0x0800) {
@@ -402,10 +411,10 @@ void *outgoing_nat(void *args) {
                         struct icmphdr *icmp = (struct icmphdr *)((char *)ip+ip->ihl*4);
                         if (icmp->type == ICMP_ECHOREPLY || icmp->type == ICMP_ECHO) {
                             // check if internal IP + port is in NAT table
-                            internal.ip = ip->saddr;
+                            internal.ip = ntohl(ip->saddr);
                             internal.port_id = ntohs(icmp->un.echo.id);
 
-                            external.ip = ip->daddr;
+                            external.ip = ntohl(ip->daddr);
                             external.port_id = ntohs(icmp->un.echo.id); 
 
                             ext_entry = outgoing_translation(&udp_table, IPPROTO_UDP, internal, external);
@@ -419,28 +428,23 @@ void *outgoing_nat(void *args) {
                                 memcpy(eth->h_dest, gateway_mac, ETH_ALEN);
                                 // rewrite ip header
                                 ip->saddr = htonl(public_ip);
-                                ip->daddr = htonl(ext_entry.ip);
+                                //ip->daddr = htonl(ext_entry.ip);
                                 // apply the translated port to the tcp port number
-                                udp->source = htons(ext_entry.port_id);
+                                icmp->un.echo.id = htons(ext_entry.port_id);
                                 // recompute the ip checksum
                                 ip->check = 0;
                                 ip->check = ones_complement_checksum(ip, ip->ihl * 4);
                             }
                         }
-                        else {
-                            // ignore the packet
-                        }
                         break;
                     default:
-                        // TODO - ICMP and other protocols
-                        // ignore the packet for now
                         continue;
                 }
                 // display the packet
                 display_packet(buff);
 
-                // TODO - send the packet to the outsocket
-                send_packet(outsocket, INT_INTERFACE, buff, len);
+                // send the packet to the outsocket
+                send_packet(outsocket, EXT_INTERFACE, buff, len);
             }
         }
     }

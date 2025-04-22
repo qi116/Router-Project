@@ -61,7 +61,7 @@ int init_raw_socket(bool internal) {
     // apply the flags to the interface
     if (ioctl(rawsock, SIOCSIFFLAGS, &myreq) == -1) {
         perror("ioctl-set");
-    exit(1); 
+        exit(1);
     }
 
     return rawsock;

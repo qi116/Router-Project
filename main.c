@@ -40,11 +40,13 @@ int main() {
     int insocket = init_raw_socket(true);
     int outsocket = init_raw_socket(false);
 
+    printf("insocket: %d\noutsocket: %d\n", insocket, outsocket);
+
     // Initialize public variables
     printf("Attempt to obtain the gateway mac address\n");
     init_gateway_mac();
     printf("Obtained the gateway mac address\n");
-    public_ip = get_ip(EXT_INTERFACE);
+    public_ip = ntohl(get_ip(EXT_INTERFACE));
     printf("Obtained the external IP address of ther router\n");
     // TODO - this currently sets the internal interface IP
     set_ip(INT_INTERFACE, htonl(0x0A000001));

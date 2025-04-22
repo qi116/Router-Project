@@ -209,6 +209,7 @@ int remove_entry(nat_table_t *nat_table, int table_idx) {
 
     // update counters
     nat_table->active_entries--;
+    return table_idx;
 }
 
 /**
