@@ -172,7 +172,7 @@ void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
         perror("Error in sending DHCPOFFER");
     }
     else {
-        // printf("Sent: DHCPOFFER with IP %s\n", offered_ip);
+        printf("Sent: DHCPOFFER with IP %s\n", offered_ip);
     }
 }
 
@@ -430,7 +430,7 @@ void *handle_dhcp_server() {
                         send_dhcp_offer(sockfd, dhcp);
                     }
                     else if (msg_type == DHCP_REQUEST) {
-                        // printf("Received DHCP REQUEST\n");
+                        printf("Received DHCP REQUEST\n");
                         print_mac_address(dhcp->chaddr);
 
                         // Extract the requested IP (option 50)

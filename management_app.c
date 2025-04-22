@@ -3,12 +3,12 @@
 void print_help(void) {
     puts("Available commands:");
     puts("  help - Show this help message");
-    puts("  exit - Exit the management application");
     puts("  1 - Show DHCP table");
     puts("  2 - Ping");
-    puts("  3 - Show UDP NAT table");
-    puts("  4 - Show TCP NAT table");
-    puts("  5 - Show ICMP NAT table");
+    puts("  3 - Show NAT table");
+    puts("  4 - Remove element from NAT table");
+    puts("  exit - Exit the router");
+
     
 
     // Add more commands as needed
@@ -25,8 +25,8 @@ Indexing:
 
 void print_nat_table(nat_table_t *nat_table) {
     printf("Dumping %d entries:\n", nat_table->active_entries);
-    printf(" Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | Protocol \n");
-    printf("------------------------------------------------------------------------------------------------------\n");
+    printf("Index | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | Protocol \n");
+    printf("-----------------------------------------------------------------------------------------------------------\n");
 
     for (int i = 0; i < NAT_SIZE; i++) {
         if (nat_table->table[i].active) {
@@ -48,7 +48,7 @@ void print_nat_table(nat_table_t *nat_table) {
                     break;
             }
 
-            printf(" %19s | %21d | %19s | %21d | %8s \n", inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
+            printf("%5d | %19s | %21d | %19s | %21d | %8s \n", i, inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
         }
     }
 }
@@ -172,7 +172,7 @@ void *management_cli(void *) {
             print_dhcp_table();
         }
         else if (q[0] == '2') {
-            printf("Enter an IP or Host to ping: \n");
+            printf("Enter an IP or Host to ping: ");
             fgets(q, sizeof(q), stdin);
             size_t ln = strlen(q) - 1;
             if (*q && q[ln] == '\n') //remove new line at the end 
@@ -182,21 +182,92 @@ void *management_cli(void *) {
             // Only allowing hard coded IP for google because otherwise code injection is possible.
             //ping("8.8.8.8");
         }
-        else if(q[0] == '3') {
-            printf("UDP NAT Table: \n");
-            print_nat_table(&udp_table);
+        else if (q[0] == '3') {
+            printf("Print NAT Table \n");
+            puts("  1 - UDP");
+            puts("  2 - TCP");
+            puts("  3 - ICMP");
+            printf("NAT Table number: ");
+            fgets(q, sizeof(q), stdin);
+            nat_table_t table = udp_table;
+            if(q[0] == '1') {
+                printf("UDP NAT Table: \n");
+                table = udp_table;
+            }
+            else if(q[0] == '2') {
+                printf("TCP NAT Table: \n");
+                table = tcp_table;
+            }
+            else if(q[0] == '3') {
+                printf("ICMP NAT Table: \n");
+                table = icmp_table;
+            }
+            else {
+                printf("Invalid table number\n");
+                continue;
+            }
+            print_nat_table(&table);
         }
-        else if(q[0] == '4') {
-            printf("TCP NAT Table: \n");
-            print_nat_table(&tcp_table);
-        }
-        else if(q[0] == '5') {
-            printf("ICMP NAT Table: \n");
-            print_nat_table(&icmp_table);
+        else if (q[0] == '4') {
+            // Get table
+            printf("Pick a NAT table to delete from\n");
+            puts("  1 - UDP");
+            puts("  2 - TCP");
+            puts("  3 - ICMP");
+            printf("NAT Table number: ");
+            fgets(q, sizeof(q), stdin);
+
+            nat_table_t table = udp_table;
+            if(q[0] == '1') {
+                printf("UDP NAT Table \n");
+                table = udp_table;
+            }
+            else if(q[0] == '2') {
+                printf("TCP NAT Table \n");
+                table = tcp_table;
+            }
+            else if(q[0] == '3') {
+                printf("ICMP NAT Table \n");
+                table = icmp_table;
+            }
+            else {
+                printf("Invalid table number\n");
+                continue;
+            }
+
+            // Get index
+            printf("Index to remove: ");
+            char ind[5]; 
+            fgets(ind, sizeof(ind), stdin);
+            ind[strcspn(ind, "\n")] = 0;
+
+            int ind_num;
+            char *endptr;
+
+            ind_num = strtol(ind, &endptr, 10);
+            // Check if conversion was valid
+            if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
+                printf("Invalid index!!\n");
+                continue;
+            }
+            
+            int out = remove_entry(&table, ind_num);
+            if (out == 0) {
+                printf("Successfully removed element at index: %d\n", ind_num);
+            }
+            else if (out == -1){
+                printf("Entry does not exist\n");
+            }
+            else {
+                printf("Error in remove_entry()\n");
+            }
         }
         else if (strstr(q, "help")) { print_help(); }
-        else
-        if (strstr(q, "exit")) { puts("Goodbye"); break; }
+        else if (strstr(q, "exit")) { 
+            puts("Goodbye"); 
+            exit(0);
+            break; 
+        }
         else puts("I don't understand. Type 'help'");
     }
 

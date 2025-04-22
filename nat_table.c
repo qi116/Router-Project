@@ -214,10 +214,10 @@ int remove_entry(nat_table_t *nat_table, int table_idx) {
     char int_key[30];
     char nat_key[30];
     nat_entry_t *entry;
-
+    int ret = 0;
     assert(table_idx >= 0);
     entry = &nat_table->table[table_idx];
-
+    if (!entry->active) ret = -1;
     // remove from lookup tables
     ip_port_id_to_key(int_key, entry->internal);
     ip_port_id_to_key(nat_key, entry->nat);
