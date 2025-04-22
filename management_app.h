@@ -17,6 +17,7 @@
 #include <netdb.h>
 #include <arpa/inet.h>
 #include <sys/time.h>
+#include "nat_table.h"
 
 extern void *management_cli(void *);
 

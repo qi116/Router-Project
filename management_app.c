@@ -6,11 +6,24 @@ void print_help(void) {
     puts("  exit - Exit the management application");
     puts("  1 - Show DHCP table");
     puts("  2 - Ping");
+    puts("  3 - Show UDP NAT table");
+    puts("  4 - Show TCP NAT table");
+    puts("  5 - Show ICMP NAT table");
+    
 
     // Add more commands as needed
 }
 
-/*void dump_nat_table(nat_table_t *nat_table) {
+
+/*
+Indexing:
+0 -> print all 3 nat tables
+1 -> tcp
+2 -> udp
+3 -> icmp
+*/
+
+void print_nat_table(nat_table_t *nat_table) {
     printf("Dumping %d entries:\n", nat_table->active_entries);
     printf(" Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | Protocol \n");
     printf("------------------------------------------------------------------------------------------------------\n");
@@ -24,7 +37,7 @@ void print_help(void) {
             ext_ip.s_addr = entry.external.ip;
             int_ip.s_addr = entry.internal.ip;
             
-            char proto_name;
+            char * proto_name;
             switch (entry.proto) {
                 case IPPROTO_ICMP:
                     proto_name = "ICMP";
@@ -40,7 +53,7 @@ void print_help(void) {
             printf(" %19s | %21s | %19s | %21s | %8s \n", inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
         }
     }
-}*/
+}
 
 void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
@@ -60,16 +73,6 @@ void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
 }
 
-/*
-Indexing:
-0 -> print all 3 nat tables
-1 -> tcp
-2 -> udp
-3 -> icmp
-*/
-void print_nat_table(int index) {
-    printf("%d\n", index);
-}
 
 /*
     Takes an ip as a string. Like "8.8.8.8" or host name like "www.google.com"
@@ -180,6 +183,18 @@ void *management_cli(void *) {
             ping_sock(q);
             // Only allowing hard coded IP for google because otherwise code injection is possible.
             //ping("8.8.8.8");
+        }
+        else if(q[0] == '3') {
+            printf("UDP NAT Table: \n");
+            print_nat_table(&udp_table);
+        }
+        else if(q[0] == '4') {
+            printf("UDP NAT Table: \n");
+            print_nat_table(&tcp_table);
+        }
+        else if(q[0] == '5') {
+            printf("UDP NAT Table: \n");
+            print_nat_table(&icmp_table);
         }
         else if (strstr(q, "help")) { print_help(); }
         else
