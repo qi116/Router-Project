@@ -106,10 +106,10 @@ void send_packet(int socket, char *if_name, char *buff, int data_len) {
     sll.sll_family = AF_PACKET;
     sll.sll_protocol = htons(ETH_P_ALL);
     sll.sll_ifindex = if_nametoindex(if_name);
-    sll.sll_halen = ETH_ALEN;
-    for (int i = 0; i < ETH_ALEN; i++) {
-        sll.sll_addr[i] = eth->h_dest[i];
-    }
+    // sll.sll_halen = ETH_ALEN;
+    // for (int i = 0; i < ETH_ALEN; i++) {
+    //     sll.sll_addr[i] = eth->h_dest[i];
+    // }
 
     sendto(socket, buff, data_len, 0, (struct sockaddr *) &sll, sizeof(sll));
 }
@@ -325,8 +325,7 @@ void *outgoing_nat(void *args) {
             if (isDestInternal(ip->daddr)) {
                 // TODO - send to insocket
                 continue;
-            }
-            else {
+            } else {
                 // send to internet (outsocket)
                 // TODO - check if the internal IP + port is in NAT table
                 // TODO - if not, add a new entry to NAT table

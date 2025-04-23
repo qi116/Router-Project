@@ -190,7 +190,7 @@ void init_gateway_mac() {
         // uint32_t gw_ip = htonl(0x0A00020F);
         struct in_addr _in;
         _in.s_addr = gw_ip;
-        printf("External IP is %s\n", inet_ntoa(_in));
+        printf("Default Gateway IP is %s\n", inet_ntoa(_in));
 
         struct in_addr addr;
         addr.s_addr = gw_ip;
