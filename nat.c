@@ -433,8 +433,8 @@ void *outgoing_nat(void *args) {
                                 // apply the translated port to the tcp port number
                                 icmp->un.echo.id = htons(ext_entry.port_id);
                                 icmp->checksum = 0;
-                                int msglen = ntohl(ip->tot_len) - (ip->ihl * 4) - sizeof(struct icmphdr);
-                                icmp->checksum = ones_complement_checksum(icmp, msglen);
+                                uint32_t msglen = ntohl(ip->tot_len) - (ip->ihl * 4);
+                                icmp->checksum = ones_complement_checksum(icmp, (int) msglen);
                                 // recompute the ip checksum
                                 ip->check = 0;
                                 ip->check = ones_complement_checksum(ip, ip->ihl * 4);
