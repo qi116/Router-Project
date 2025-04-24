@@ -291,6 +291,9 @@ ip_port_id_t outgoing_translation(nat_table_t *nat_table, uint8_t proto, ip_port
     table_idx = map_search(&nat_table->int_lookup, int_key);
     // create new entry if entry did not exist
     if (table_idx == -1) {
+        if (proto == IPPROTO_ICMP) {
+            external.port_id = queue_show(&(nat_table->next_nat_port_id));
+        }
         if ((table_idx = add_entry(nat_table, proto, internal, external)) == -1) {
             // if can't add (table full), return error
             return error_ip_port_id();
@@ -298,7 +301,9 @@ ip_port_id_t outgoing_translation(nat_table_t *nat_table, uint8_t proto, ip_port
     }
 
     // update external dest and last used
-    nat_table->table[table_idx].external = external;
+    if (proto != IPPROTO_ICMP)
+        nat_table->table[table_idx].external = external;
+
     nat_table->table[table_idx].last_used = cur_time;
 
     ip_port_id_t output = nat_table->table[table_idx].nat;

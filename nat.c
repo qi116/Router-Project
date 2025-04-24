@@ -25,11 +25,14 @@
 
 /**
  * Obtains the MAC address from the IP address of the host
+ * TODO - need to return -1 or sth if the IP does correspond to the table
  */
 void ip_to_mac(unsigned char *mac, uint32_t ip) {
-    ip &= subnet_mask; // obtain the suffix identifier
+    int index = (ip & subnet_mask) - 1; // obtain the suffix identifier
     // convert the string mac address to the binary form (48 bits)
-    int matched = sscanf(ip_pool[ip].mac_addr, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx", &mac[0], 
+    printf("The IP address is %x and the index is %d\n", ip, index);
+    printf("The mac address is %s\n", ip_pool[index].mac_addr);
+    int matched = sscanf(ip_pool[index].mac_addr, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx", &mac[0], 
            &mac[1], &mac[2], &mac[3], &mac[4], &mac[5]);
     if (matched != 6) {
         printf("matched: %d\n", matched);
@@ -228,35 +231,46 @@ void *incoming_nat(void *args) {
                 break;
             case IPPROTO_ICMP:
                 struct icmphdr *icmp = (struct icmphdr *) ((char *) ip + ip->ihl * 4);
-                    
-                // get ext dest port
-                internal.ip = ntohl(ip->daddr);
-                internal.port_id = ntohs(icmp->un.echo.id);
+                if (icmp->type == ICMP_ECHOREPLY || icmp->type == ICMP_ECHO) {
+                    // get ext dest port
+                    internal.ip = ntohl(ip->daddr);
+                    internal.port_id = ntohs(icmp->un.echo.id);
 
-                external.ip = ntohl(ip->saddr);
-                external.port_id = ntohs(icmp->un.echo.id); 
+                    external.ip = ntohl(ip->saddr);
+                    external.port_id = ntohs(icmp->un.echo.id); 
 
-                // translate to internal ip:port
-                int_ip_port = incoming_translation(&icmp_table, internal, external);
-                if (int_ip_port.ip == 0 && int_ip_port.port_id == 0) {
-                    printf("Can't find entry in the NAT table, will ignore\n");
-		            printf("Dumping nat table after internal thing\n");
-                    dump_nat_table(&icmp_table);
-                    // no entry in nat table, ignore
-                    continue;
+                    // translate to internal ip:port
+                    int_ip_port = incoming_translation(&icmp_table, internal, external);
+                    if (int_ip_port.ip == 0 && int_ip_port.port_id == 0) {
+                        printf("Can't find entry in the NAT table, will ignore\n");
+                        printf("Dumping nat table after internal thing\n");
+                        dump_nat_table(&icmp_table);
+                        // no entry in nat table, ignore
+                        continue;
+                    }
+                    else {
+                        // rewrite the ethernet header
+                        memcpy(eth->h_source, internal_mac, ETH_ALEN);
+                        unsigned char dest[6];
+
+                        printf("before ip address is %x\n", int_ip_port.ip);
+                        ip_to_mac(dest, int_ip_port.ip);
+                        printf("after ip address is %x\n", int_ip_port.ip);
+                        memcpy(eth->h_dest, dest, ETH_ALEN);
+                        printf("after dest, ip address is %x\n", int_ip_port.ip);
+                        // rewrite ip header
+                        ip->daddr = htonl(int_ip_port.ip);
+                        ip->check = 0;
+                        ip->check = htons(ones_complement_checksum(ip, ip->ihl * 4));
+
+                        // recompute icmp header
+                        icmp->un.echo.id = htons(int_ip_port.port_id);
+                        int msglen = ntohs(ip->tot_len) - (ip->ihl * 4);
+                        icmp->checksum = 0;
+                        icmp->checksum = htons(ones_complement_checksum(icmp, msglen));
+                    }
                 }
-                else {
-                    // rewrite ip header
-                    ip->daddr = htonl(int_ip_port.ip);
-                    ip->check = 0;
-                    ip->check = htons(ones_complement_checksum(ip, ip->ihl * 4));
-
-                    // recompute icmp header
-                    icmp->un.echo.id = htons(int_ip_port.port_id);
-                    int msglen = ntohs(ip->tot_len) - (ip->ihl * 4);
-                    icmp->checksum = 0;
-                    icmp->checksum = htons(ones_complement_checksum(icmp, msglen));
-                }
+                else continue;
                 break;
             default:
                 // do not process the packet
