@@ -14,9 +14,9 @@ OBJ_FILES = $(patsubst %.c,$(OBJ_DIR)/%.o,$(SRCS))
 MAIN_SRC = main.c dhcp.c hash.c globals.c queue.c management_app.c
 MAIN_EXEC = main
 
-all: $(TEST_EXEC) $(MAIN_EXEC)
+# all: $(TEST_EXEC) $(MAIN_EXEC)
 
-myrouter: $(OBJ_FILES)
+all: $(OBJ_FILES)
 	$(CC) $(CFLAGS) -o $@ $^ -lpthread
 
 # Ensure obj directory exists
