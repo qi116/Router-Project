@@ -17,7 +17,7 @@ MAIN_EXEC = main
 # all: $(TEST_EXEC) $(MAIN_EXEC)
 
 all: $(OBJ_FILES)
-	$(CC) $(CFLAGS) -o $@ $^ -lpthread
+	$(CC) $(CFLAGS) -o router $^ -lpthread
 
 # Ensure obj directory exists
 # $(OBJ_DIR):
@@ -49,5 +49,6 @@ $(OBJ_DIR)/%.o: %.c
 
 clean:
 	rm -rf $(OBJ_DIR) $(TEST_EXEC) $(MAIN_EXEC)
+	rm router
 
 .PHONY: all clean

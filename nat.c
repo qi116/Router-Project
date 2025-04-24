@@ -432,12 +432,14 @@ void *outgoing_nat(void *args) {
                                 //ip->daddr = htonl(ext_entry.ip);
                                 // apply the translated port to the tcp port number
                                 icmp->un.echo.id = htons(ext_entry.port_id);
+                                
+                                uint16_t msglen = ntohs(ip->tot_len) - (ip->ihl * 4);
+                                printf("message length is %d\n", msglen);
                                 icmp->checksum = 0;
-                                uint32_t msglen = ntohl(ip->tot_len) - (ip->ihl * 4);
-                                icmp->checksum = ones_complement_checksum(icmp, (int) msglen);
+                                icmp->checksum = htons(ones_complement_checksum(icmp, msglen));
                                 // recompute the ip checksum
                                 ip->check = 0;
-                                ip->check = ones_complement_checksum(ip, ip->ihl * 4);
+                                ip->check = htons(ones_complement_checksum(ip, ip->ihl * 4));
                             }
                         }
                         break;
