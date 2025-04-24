@@ -165,6 +165,7 @@ void *management_cli(void *) {
         for (int i = 0; q[i]; i++) {
             q[i] = tolower(q[i]);
         }
+        printf("restart\n");
         if (q[0] == '\0') {
             continue;
         }
@@ -244,7 +245,10 @@ void *management_cli(void *) {
             int ind_num;
             char *endptr;
 
+            printf("FLAG managment before\n");
+
             ind_num = strtol(ind, &endptr, 10);
+            printf("FLAG managment after\n");
             // Check if conversion was valid
             if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
                 printf("Invalid index!!\n");

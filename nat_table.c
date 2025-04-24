@@ -213,11 +213,21 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_p
 int remove_entry(nat_table_t *nat_table, int table_idx) {
     char int_key[30];
     char nat_key[30];
+
+    printf("Flag1\n");
     nat_entry_t *entry;
 
     assert(table_idx >= 0);
+
+    printf("Flag2\n");
     entry = &nat_table->table[table_idx];
 
+    printf(entry->active ? "Entry at index %d is active\n" : "Entry at index %d is inactive\n", table_idx);
+    if (!entry->active) {
+        // entry already inactive
+        printf("Entry at index %d is already inactive\n", table_idx);
+        return -1;
+    }
     // remove from lookup tables
     ip_port_id_to_key(int_key, entry->internal);
     ip_port_id_to_key(nat_key, entry->nat);
@@ -230,9 +240,6 @@ int remove_entry(nat_table_t *nat_table, int table_idx) {
 
     // delete data from nat_table
     memset(entry, 0, sizeof(nat_entry_t));
-
-    // set active to false to remove (sanity check)
-    entry->active = false;
 
     // update counters
     nat_table->active_entries--;

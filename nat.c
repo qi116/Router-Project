@@ -148,7 +148,7 @@ void *incoming_nat(void *args) {
     while ((len = recvfrom(outsocket, buff, 1500, 0, &saddr, (socklen_t *) &saddr_len)) > 0) {
         struct ethhdr *eth = (struct ethhdr *) (buff);
 
-    	printf("incoming\n");
+    	// printf("incoming\n");
 
         // sanity check ethernet MAC address (maybe)
         
@@ -159,7 +159,7 @@ void *incoming_nat(void *args) {
         }
 
         // displays the initial pakcet
-        display_packet(buff);
+        // display_packet(buff);
 
         // read ip headers
         struct iphdr *ip = (struct iphdr *) (buff + sizeof(struct ethhdr));
@@ -278,7 +278,7 @@ void *incoming_nat(void *args) {
         }
         printf("Translated incoming packet:\n");
         // display the packet
-        display_packet(buff);
+        // display_packet(buff);
 
         // send the packet to the insocket
         send_packet(insocket, INT_INTERFACE, buff, len);
@@ -328,9 +328,9 @@ void *outgoing_nat(void *args) {
     while (true) {
         int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, (struct sockaddr *) &saddr, (socklen_t *)&saddr_len);
     	
-	    printf("outgoing\n");
+	    // printf("outgoing\n");
         // display the packet
-        display_packet(buff);
+        // display_packet(buff);
 
         if (len < 0) {
             perror("recvfrom error");
@@ -476,9 +476,9 @@ void *outgoing_nat(void *args) {
                     default:
                         continue;
                 }
-		printf("Translated packet:\n");
+		// printf("Translated packet:\n");
                 // display the packet
-                display_packet(buff);
+                // display_packet(buff);
 
                 // send the packet to the outsocket
                 send_packet(outsocket, EXT_INTERFACE, buff, len);
@@ -535,20 +535,20 @@ void display_packet(char *buff) {
                 memset(&dest, 0, sizeof(dest));
                 source.sin_addr.s_addr = ip->saddr;
                 dest.sin_addr.s_addr = ip->daddr;
-                printf("IP: src=%s\t", inet_ntoa(source.sin_addr));
+                // printf("IP: src=%s\t", inet_ntoa(source.sin_addr));
                 // printf("IP: src=%02X:%02X:%02X:%02X:%02X:%02X  ", 
                     // src_ip[0], src_ip[1], src_ip[2], src_ip[3], 0x00, 0x00);
                 // print the dest address
-                printf("dst=%s\t", inet_ntoa(dest.sin_addr));
+                // printf("dst=%s\t", inet_ntoa(dest.sin_addr));
                 // printf("dst=%02X:%02X:%02X:%02X:%02X:%02X  ", 
                 //     dst_ip[0], dst_ip[1], dst_ip[2], dst_ip[3], 0x00, 0x00);
                 // prints the transport protocol
-                if (transport) {
-                    printf("type=%s\n", transport);
-                }
-                else {
-                    printf("type=%d\n", ip->protocol);
-                }
+                // if (transport) {
+                //     printf("type=%s\n", transport);
+                // }
+                // else {
+                //     printf("type=%d\n", ip->protocol);
+                // }
 
                 // TODO - TCP header analysis
                 if (ip->protocol == IPPROTO_TCP) {
