@@ -168,7 +168,6 @@ void *incoming_nat(void *args) {
         ip_port_id_t internal;
         ip_port_id_t external;
         ip_port_id_t int_ip_port;
-        uint16_t new_ip_checksum;
         // read and change transport headers
         switch (ip->protocol) {
             case IPPROTO_TCP: // TCP
@@ -188,45 +187,52 @@ void *incoming_nat(void *args) {
                     continue;
                 }
 
-                // rewrite tcp header
-                tcp->dest = htons(int_ip_port.port_id);
-                tcp->check = 0;
-                uint16_t new_tcp_checksum = transport_checksum(ip, tcp, IPPROTO_TCP);
-                tcp->check = htons(new_tcp_checksum);
-
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
                 ip->check = 0;
-                new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
-                ip->check = new_ip_checksum;
+                ip->check = htons(ones_complement_checksum(ip, ip->ihl * 4));
+
+                // rewrite tcp header
+                tcp->dest = htons(int_ip_port.port_id);
+                tcp->check = 0;
+                tcp->check = htons(transport_checksum(ip, tcp, IPPROTO_TCP));
                 break;
             case IPPROTO_UDP: // UDP
                 struct udphdr *udp = (struct udphdr *) ((char *) ip + ip->ihl * 4);
                 
                 // get ext dest port
-                internal.ip = ntohl(ip->saddr);
-                internal.port_id = ntohs(udp->source);
+                internal.ip = ntohl(ip->daddr);
+                internal.port_id = ntohs(udp->dest);
 
-                external.ip = ntohl(ip->daddr);
-                external.port_id = ntohs(udp->dest); 
+                external.ip = ntohl(ip->saddr);
+                external.port_id = ntohs(udp->source); 
 
                 // translate to internal ip:port
                 int_ip_port = incoming_translation(&udp_table, internal, external);
                 if (int_ip_port.ip == 0 && int_ip_port.port_id == 0) {
                     printf("No entry in the NAT table, ignore\n");
+                    printf("Dumping nat table after internal thing\n");
+                    dump_nat_table(&udp_table);
                     // no entry in nat table, ignore
                     continue;
                 }
+                else {
+                    // rewrite the ethernet header
+                    printf("There is entry on the NAT table\n");
+                    memcpy(eth->h_source, internal_mac, ETH_ALEN);
+                    ip_to_mac(eth->h_dest, int_ip_port.ip);
 
-                // rewrite udp header
-                udp->dest = htons(int_ip_port.port_id);
-                udp->check = 0;
-                udp->check = transport_checksum(ip, udp, IPPROTO_UDP);
+                    // rewrite ip header
+                    ip->daddr = htonl(int_ip_port.ip);
+                    ip->check = 0;
+                    ip->check = htons(ones_complement_checksum(ip, ip->ihl * 4));
 
-                // rewrite ip header
-                ip->daddr = htonl(int_ip_port.ip);
-                ip->check = 0;
-                ip->check = ones_complement_checksum(ip, ip->ihl * 4);
+                    // rewrite udp header
+                    udp->dest = htons(int_ip_port.port_id);
+                    udp->check = 0;
+                    udp->check = htons(transport_checksum(ip, udp, IPPROTO_UDP));
+                }
+                
                 break;
             case IPPROTO_ICMP:
                 struct icmphdr *icmp = (struct icmphdr *) ((char *) ip + ip->ihl * 4);
@@ -250,13 +256,7 @@ void *incoming_nat(void *args) {
                     else {
                         // rewrite the ethernet header
                         memcpy(eth->h_source, internal_mac, ETH_ALEN);
-                        unsigned char dest[6];
-
-                        printf("before ip address is %x\n", int_ip_port.ip);
-                        ip_to_mac(dest, int_ip_port.ip);
-                        printf("after ip address is %x\n", int_ip_port.ip);
-                        memcpy(eth->h_dest, dest, ETH_ALEN);
-                        printf("after dest, ip address is %x\n", int_ip_port.ip);
+                        ip_to_mac(eth->h_dest, int_ip_port.ip);
                         // rewrite ip header
                         ip->daddr = htonl(int_ip_port.ip);
                         ip->check = 0;
@@ -409,6 +409,8 @@ void *outgoing_nat(void *args) {
                         external.port_id = ntohs(udp->dest); 
 
                         ext_entry = outgoing_translation(&udp_table, IPPROTO_UDP, internal, external);
+                        printf("dump nat after outgoing trans\n");
+                        dump_nat_table(&udp_table);
                         if (ext_entry.ip == 0 && ext_entry.port_id == 0) {
                             // no entry in nat table, ignore
                             continue;
@@ -419,15 +421,15 @@ void *outgoing_nat(void *args) {
                             memcpy(eth->h_dest, gateway_mac, ETH_ALEN);
                             // rewrite ip header
                             ip->saddr = htonl(public_ip);
-                            ip->daddr = htonl(ext_entry.ip);
+                            //ip->daddr = htonl(ext_entry.ip);
                             // apply the translated port to the tcp port number
                             udp->source = htons(ext_entry.port_id);
                             // recompute the ip checksum and transport checksum
                             ip->check = 0;
-                            ip->check = ones_complement_checksum(ip, ip->ihl * 4);
+                            ip->check = htons(ones_complement_checksum(ip, ip->ihl * 4));
 
                             udp->check = 0;
-                            udp->check = transport_checksum(ip, udp, IPPROTO_UDP);
+                            udp->check = htons(transport_checksum(ip, udp, IPPROTO_UDP));
                         }
                         break;
                     case IPPROTO_ICMP:
