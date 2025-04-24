@@ -172,10 +172,10 @@ void *incoming_nat(void *args) {
                 struct tcphdr *tcp = (struct tcphdr *) ((char *) ip + ip->ihl * 4);
                 
                 // get ext dest port
-                internal.ip = ip->saddr;
+                internal.ip = ntohl(ip->saddr);
                 internal.port_id = ntohs(tcp->source);
 
-                external.ip = ip->daddr;
+                external.ip = ntohl(ip->daddr);
                 external.port_id = ntohs(tcp->dest); 
 
                 // translate to internal ip:port
@@ -187,11 +187,13 @@ void *incoming_nat(void *args) {
 
                 // rewrite tcp header
                 tcp->dest = htons(int_ip_port.port_id);
+                tcp->check = 0;
                 uint16_t new_tcp_checksum = transport_checksum(ip, tcp, IPPROTO_TCP);
                 tcp->check = htons(new_tcp_checksum);
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
+                ip->check = 0;
                 new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
                 ip->check = new_ip_checksum;
                 break;
@@ -199,10 +201,10 @@ void *incoming_nat(void *args) {
                 struct udphdr *udp = (struct udphdr *) ((char *) ip + ip->ihl * 4);
                 
                 // get ext dest port
-                internal.ip = ip->saddr;
+                internal.ip = ntohl(ip->saddr);
                 internal.port_id = ntohs(udp->source);
 
-                external.ip = ip->daddr;
+                external.ip = ntohl(ip->daddr);
                 external.port_id = ntohs(udp->dest); 
 
                 // translate to internal ip:port
@@ -214,11 +216,13 @@ void *incoming_nat(void *args) {
 
                 // rewrite udp header
                 udp->dest = htons(int_ip_port.port_id);
+                udp->check = 0;
                 uint16_t new_udp_checksum = transport_checksum(ip, udp, IPPROTO_UDP);
                 udp->check = htons(new_udp_checksum);
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
+                ip->check = 0;
                 new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
                 ip->check = new_ip_checksum;
                 break;
@@ -226,30 +230,39 @@ void *incoming_nat(void *args) {
                 struct icmphdr *icmp = (struct icmphdr *) ((char *) ip + ip->ihl * 4);
                     
                 // get ext dest port
-                internal.ip = ip->saddr;
+                internal.ip = ntohl(ip->daddr);
                 internal.port_id = ntohs(icmp->un.echo.id);
 
-                external.ip = ip->daddr;
+                external.ip = ntohl(ip->saddr);
                 external.port_id = ntohs(icmp->un.echo.id); 
 
                 // translate to internal ip:port
-                int_ip_port = incoming_translation(&udp_table, internal, external);
+                int_ip_port = incoming_translation(&icmp_table, internal, external);
                 if (int_ip_port.ip == 0 && int_ip_port.port_id == 0) {
+                    printf("Can't find entry in the NAT table, will ignore\n");
+		            printf("Dumping nat table after internal thing\n");
+                    dump_nat_table(&icmp_table);
                     // no entry in nat table, ignore
                     continue;
                 }
+                else {
+                    // rewrite ip header
+                    ip->daddr = htonl(int_ip_port.ip);
+                    ip->check = 0;
+                    ip->check = htons(ones_complement_checksum(ip, ip->ihl * 4));
 
-                // rewrite ip header
-                ip->daddr = htonl(int_ip_port.ip);
-                new_ip_checksum = ones_complement_checksum(ip, ip->ihl * 4);
-                ip->check = new_ip_checksum;
-
+                    // recompute icmp header
+                    icmp->un.echo.id = htons(int_ip_port.port_id);
+                    int msglen = ntohs(ip->tot_len) - (ip->ihl * 4);
+                    icmp->checksum = 0;
+                    icmp->checksum = htons(ones_complement_checksum(icmp, msglen));
+                }
                 break;
             default:
                 // do not process the packet
                 continue;
         }
-
+        printf("Translated incoming packet:\n");
         // display the packet
         display_packet(buff);
 
@@ -414,9 +427,12 @@ void *outgoing_nat(void *args) {
                             internal.port_id = ntohs(icmp->un.echo.id);
 
                             external.ip = ntohl(ip->daddr);
-                            external.port_id = ntohs(icmp->un.echo.id); 
+                            // external.port_id = ntohs(icmp->un.echo.id); 
+                            external.port_id = queue_show(&(icmp_table.next_nat_port_id));
 
                             ext_entry = outgoing_translation(&icmp_table, IPPROTO_ICMP, internal, external);
+                            printf("dump nat after outgoing trans\n");
+                            dump_nat_table(&icmp_table);
                             if (ext_entry.ip == 0 && ext_entry.port_id == 0) {
                                 printf("Couldn\'t find the entry in the nat table\n");
                                 // no entry in nat table, ignore

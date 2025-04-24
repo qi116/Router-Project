@@ -176,6 +176,8 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_p
     table_idx = (int) queue_pop(&nat_table->next_table_idx);
     nat_port_id = queue_pop(&nat_table->next_nat_port_id);
 
+    printf("the nat port id is %d. lsdfkadflasdfnadnf\n", nat_port_id);
+
     // create NAT entry struct
     nat.ip = public_ip;
     nat.port_id = (uint16_t) nat_port_id;
