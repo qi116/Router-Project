@@ -495,11 +495,11 @@ void *outgoing_nat(void *args) {
  */
 void display_packet(char *buff) {
     struct ethhdr *p = (struct ethhdr *) buff;
-        // printf("dst=%.2X:%.2X:%.2X:%.2X:%.2X:%.2X\t", 
-        //         p->h_dest[0], p->h_dest[1], p->h_dest[2], p->h_dest[3], p->h_dest[4], p->h_dest[5]);
+        printf("dst=%.2X:%.2X:%.2X:%.2X:%.2X:%.2X\t", 
+                p->h_dest[0], p->h_dest[1], p->h_dest[2], p->h_dest[3], p->h_dest[4], p->h_dest[5]);
     
-        // printf("src=%.2X:%.2X:%.2X:%.2X:%.2X:%.2X\t", 
-        //         p->h_source[0], p->h_source[1], p->h_source[2], p->h_source[3], p->h_source[4], p->h_source[5]);
+        printf("src=%.2X:%.2X:%.2X:%.2X:%.2X:%.2X\t", 
+                p->h_source[0], p->h_source[1], p->h_source[2], p->h_source[3], p->h_source[4], p->h_source[5]);
     
         uint16_t proto = ntohs(p->h_proto);
         // printf("%.4x\n", p->proto);
@@ -507,7 +507,7 @@ void display_packet(char *buff) {
     
         switch (proto) {
             case 0x0800:
-                // printf("type=%.4X (%s)\n", proto, "IPv4");
+                printf("type=%.4X (%s)\n", proto, "IPv4");
 
                 // TODO - add ip header analysis
                 struct iphdr* ip = (struct iphdr *) (buff + sizeof(struct ethhdr));
@@ -535,26 +535,26 @@ void display_packet(char *buff) {
                 memset(&dest, 0, sizeof(dest));
                 source.sin_addr.s_addr = ip->saddr;
                 dest.sin_addr.s_addr = ip->daddr;
-                // printf("IP: src=%s\t", inet_ntoa(source.sin_addr));
+                printf("IP: src=%s\t", inet_ntoa(source.sin_addr));
                 // printf("IP: src=%02X:%02X:%02X:%02X:%02X:%02X  ", 
                     // src_ip[0], src_ip[1], src_ip[2], src_ip[3], 0x00, 0x00);
                 // print the dest address
-                // printf("dst=%s\t", inet_ntoa(dest.sin_addr));
+                printf("dst=%s\t", inet_ntoa(dest.sin_addr));
                 // printf("dst=%02X:%02X:%02X:%02X:%02X:%02X  ", 
                 //     dst_ip[0], dst_ip[1], dst_ip[2], dst_ip[3], 0x00, 0x00);
                 // prints the transport protocol
-                // if (transport) {
-                //     printf("type=%s\n", transport);
-                // }
-                // else {
-                //     printf("type=%d\n", ip->protocol);
-                // }
+                if (transport) {
+                    printf("type=%s\n", transport);
+                }
+                else {
+                    printf("type=%d\n", ip->protocol);
+                }
 
                 // TODO - TCP header analysis
                 if (ip->protocol == IPPROTO_TCP) {
                     struct tcphdr * tcp = (struct tcphdr *) (buff + sizeof(struct ethhdr) + ip->ihl * 4);
-                    // printf("TCP:\tsrc_port=%d\tdst_port=%d\t",
-                    //     ntohs(tcp->source), ntohs(tcp->dest));
+                    printf("TCP:\tsrc_port=%d\tdst_port=%d\t",
+                        ntohs(tcp->source), ntohs(tcp->dest));
                     // TODO - print the flags
                     char flags[25] = "";
                     int len = 0;
@@ -571,40 +571,40 @@ void display_packet(char *buff) {
                         flags[len - 1] = '\0';  // Replace last comma with null terminator
                     }
                    
-                    // printf("Flags=%s\tpay=", flags); 
+                    printf("Flags=%s\tpay=", flags); 
                     // print the payload
                     unsigned char *payload = (unsigned char *)tcp + tcp->doff * 4;
                     
                     len = ntohs(ip->tot_len) - ip->ihl * 4 - tcp->doff * 4;
                     if (len > 20) len = 20; 
 
-                    // for (int i = 0; i < len; i++) {
-                    //     if (isprint(payload[i])) {  // If printable, print as character
-                    //         printf("%c ", payload[i]);
-                    //     } else {  // Otherwise, print as hex
-                    //         printf("%02X ", payload[i]);
-                    //     }
-                    // }
-                    // printf("\n");
+                    for (int i = 0; i < len; i++) {
+                        if (isprint(payload[i])) {  // If printable, print as character
+                            printf("%c ", payload[i]);
+                        } else {  // Otherwise, print as hex
+                            printf("%02X ", payload[i]);
+                        }
+                    }
+                    printf("\n");
                 }
 
                 // TODO - UDP header analysis
                 else if (ip->protocol == IPPROTO_UDP) {
                     struct udphdr * udp = (struct udphdr *) (buff + sizeof(struct ethhdr) + ip->ihl * 4);
-                    // printf("UDP:\tsrc_port=%d\tdst_port=%d\tlength=%d\tpay=",
-                    //     ntohs(udp->source), ntohs(udp->dest), ntohs(udp->len));
+                    printf("UDP:\tsrc_port=%d\tdst_port=%d\tlength=%d\tpay=",
+                        ntohs(udp->source), ntohs(udp->dest), ntohs(udp->len));
                     // print the payload
                     unsigned char *payload = (unsigned char *)udp + sizeof(struct udphdr);
                     int udplen = ntohs(udp->len) - sizeof(struct udphdr);
                     if (udplen > 20) udplen = 20;
-                    // for (int i = 0; i < udplen; i++) {
-                    //     if (isprint(payload[i])) {  // If printable, print as character
-                    //         printf("%c ", payload[i]);
-                    //     } else {  // Otherwise, print as hex
-                    //         printf("%02X ", payload[i]);
-                    //     }
-                    // }
-                    // printf("\n");
+                    for (int i = 0; i < udplen; i++) {
+                        if (isprint(payload[i])) {  // If printable, print as character
+                            printf("%c ", payload[i]);
+                        } else {  // Otherwise, print as hex
+                            printf("%02X ", payload[i]);
+                        }
+                    }
+                    printf("\n");
                 }
                 else if (ip->protocol == IPPROTO_ICMP) {
                     struct icmphdr *icmp = (struct icmphdr *) (buff + sizeof(struct ethhdr) + ip->ihl * 4);

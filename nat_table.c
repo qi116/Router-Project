@@ -184,7 +184,6 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_p
 
     // populate entry in nat_table
     entry = &nat_table->table[table_idx];
-    if (nat_table == &udp_table) printf("Add entry called! Index: %d\n", table_idx);
     entry->active = true;
     entry->last_used = time(NULL);
     entry->proto = proto;
@@ -215,10 +214,10 @@ int remove_entry(nat_table_t *nat_table, int table_idx) {
     char int_key[30];
     char nat_key[30];
     nat_entry_t *entry;
-    int ret = 0;
+
     assert(table_idx >= 0);
     entry = &nat_table->table[table_idx];
-    if (!entry->active) ret = -1;
+
     // remove from lookup tables
     ip_port_id_to_key(int_key, entry->internal);
     ip_port_id_to_key(nat_key, entry->nat);
@@ -231,7 +230,7 @@ int remove_entry(nat_table_t *nat_table, int table_idx) {
 
     // delete data from nat_table
     memset(entry, 0, sizeof(nat_entry_t));
-    printf("memset!\n");
+
     // set active to false to remove (sanity check)
     entry->active = false;
 
