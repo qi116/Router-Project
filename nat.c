@@ -100,8 +100,6 @@ bool isDestInternal(uint32_t ip) {
  */
 
 void send_packet(int socket, char *if_name, char *buff, int data_len) {
-    struct ethhdr *eth = (struct ethhdr *) (buff);
-
     struct sockaddr_ll sll;
     sll.sll_family = AF_PACKET;
     sll.sll_protocol = htons(ETH_P_ALL);
@@ -409,6 +407,8 @@ void *outgoing_nat(void *args) {
                     case IPPROTO_ICMP:
                         struct icmphdr *icmp = (struct icmphdr *)((char *)ip+ip->ihl*4);
                         if (icmp->type == ICMP_ECHOREPLY || icmp->type == ICMP_ECHO) {
+                            printf("Either reply or response\n");
+                            
                             // check if internal IP + port is in NAT table
                             internal.ip = ntohl(ip->saddr);
                             internal.port_id = ntohs(icmp->un.echo.id);
@@ -416,14 +416,16 @@ void *outgoing_nat(void *args) {
                             external.ip = ntohl(ip->daddr);
                             external.port_id = ntohs(icmp->un.echo.id); 
 
-                            ext_entry = outgoing_translation(&udp_table, IPPROTO_UDP, internal, external);
+                            ext_entry = outgoing_translation(&icmp_table, IPPROTO_ICMP, internal, external);
                             if (ext_entry.ip == 0 && ext_entry.port_id == 0) {
+                                printf("Couldn\'t find the entry in the nat table\n");
                                 // no entry in nat table, ignore
                                 continue;
                             }
                             else {
+                                printf("Found entry in the nat table\n");
                                 // rewrite the ethernet header (update source and destination)
-                                memcpy(eth->h_source, eth->h_dest, ETH_ALEN);
+                                memcpy(eth->h_source, external_mac, ETH_ALEN);
                                 memcpy(eth->h_dest, gateway_mac, ETH_ALEN);
                                 // rewrite ip header
                                 ip->saddr = htonl(public_ip);
@@ -439,6 +441,7 @@ void *outgoing_nat(void *args) {
                     default:
                         continue;
                 }
+		printf("Translated packet:\n");
                 // display the packet
                 display_packet(buff);
 

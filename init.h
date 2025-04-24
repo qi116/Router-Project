@@ -9,6 +9,7 @@ void set_ip(char *, uint32_t);
 
 // functions to obtain the mac address of the default gateway
 uint32_t get_default_gateway();
+int get_mac_address_from_interface(const char *iface, unsigned char mac[6]);
 int get_mac_from_ip(const char *, uint32_t, unsigned char[]);
 void init_gateway_mac();
 

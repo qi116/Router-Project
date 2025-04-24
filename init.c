@@ -43,11 +43,15 @@ int init_raw_socket(bool internal) {
     // struct sockaddr saddr; // commong socket getting incoming messages 
     struct ifreq myreq;
 
-    if (!internal)
+    int ifindex;
+    if (!internal) {
         strncpy(myreq.ifr_name, "enp0s8", IFNAMSIZ);
-    else 
+        ifindex = if_nametoindex("enp0s8");
+    }
+    else { 
         strncpy(myreq.ifr_name, "enp0s9", IFNAMSIZ);
-
+        ifindex = if_nametoindex("enp0s9");
+    }
     // obtain flags of the interface
     if (ioctl(rawsock, SIOCGIFFLAGS, &myreq) == -1) {
         perror("ioctl-get");
@@ -61,6 +65,17 @@ int init_raw_socket(bool internal) {
     // apply the flags to the interface
     if (ioctl(rawsock, SIOCSIFFLAGS, &myreq) == -1) {
         perror("ioctl-set");
+        exit(1);
+    }
+
+    struct sockaddr_ll sll;
+    memset(&sll, 0, sizeof(sll));
+    sll.sll_family   = AF_PACKET;
+    sll.sll_protocol = htons(ETH_P_ALL);
+    sll.sll_ifindex  = ifindex;
+
+    if (bind(rawsock, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
+        perror("bind");
         exit(1);
     }
 
@@ -143,6 +158,30 @@ uint32_t get_default_gateway() {
     return gateway;
 }
 
+int get_mac_address_from_interface(const char *iface, unsigned char mac[6]) {
+    int sockfd;
+    struct ifreq ifr;
+
+    sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (sockfd < 0) {
+        perror("socket");
+        return -1;
+    }
+
+    strncpy(ifr.ifr_name, iface, IFNAMSIZ);
+    ifr.ifr_name[IFNAMSIZ - 1] = '\0';  // ensure null-terminated
+
+    if (ioctl(sockfd, SIOCGIFHWADDR, &ifr) == -1) {
+        perror("ioctl(SIOCGIFHWADDR)");
+        close(sockfd);
+        return -1;
+    }
+
+    memcpy(mac, ifr.ifr_hwaddr.sa_data, 6);
+    close(sockfd);
+    return 0;
+}
+
 int get_mac_from_ip(const char *iface, uint32_t ip, unsigned char mac[6]) {
     int sockfd;
     struct arpreq req;
@@ -175,7 +214,7 @@ int get_mac_from_ip(const char *iface, uint32_t ip, unsigned char mac[6]) {
     }
 
     memcpy(mac, req.arp_ha.sa_data, 6);
-    printf("mac address: %x\n", mac);
+    printf("mac address: %s\n", mac);
     close(sockfd);
     return 0;
 }

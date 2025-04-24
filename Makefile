@@ -17,7 +17,7 @@ MAIN_EXEC = main
 all: $(TEST_EXEC) $(MAIN_EXEC)
 
 myrouter: $(OBJ_FILES)
-	$(CC) $(CFLAGS) -o $@ $^
+	$(CC) $(CFLAGS) -o $@ $^ -lpthread
 
 # Ensure obj directory exists
 # $(OBJ_DIR):
