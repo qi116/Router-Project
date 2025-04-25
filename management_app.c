@@ -3,44 +3,16 @@
 void print_help(void) {
     puts("Available commands:");
     puts("  help - Show this help message");
-    puts("  exit - Exit the management application");
     puts("  1 - Show DHCP table");
     puts("  2 - Ping");
+    puts("  3 - Show NAT table");
+    puts("  4 - Remove element from NAT table");
+    puts("  exit - Exit the router");
+
+    
 
     // Add more commands as needed
 }
-
-/*void dump_nat_table(nat_table_t *nat_table) {
-    printf("Dumping %d entries:\n", nat_table->active_entries);
-    printf(" Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | Protocol \n");
-    printf("------------------------------------------------------------------------------------------------------\n");
-
-
-    for (int i = 0; i < NAT_SIZE; i++) {
-        if (nat_table->table[i].active) {
-            nat_entry_t entry = nat_table->table[i];
-
-            struct in_addr ext_ip, int_ip;
-            ext_ip.s_addr = entry.external.ip;
-            int_ip.s_addr = entry.internal.ip;
-            
-            char proto_name;
-            switch (entry.proto) {
-                case IPPROTO_ICMP:
-                    proto_name = "ICMP";
-                    break;
-                case IPPROTO_TCP:
-                    proto_name = "TCP";
-                    break;
-                case IPPROTO_UDP:
-                    proto_name = "UDP";
-                    break;
-            }
-
-            printf(" %19s | %21s | %19s | %21s | %8s \n", inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
-        }
-    }
-}*/
 
 void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
@@ -269,10 +241,8 @@ void *management_cli(void *) {
             int ind_num;
             char *endptr;
 
-            printf("FLAG managment before\n");
 
             ind_num = strtol(ind, &endptr, 10);
-            printf("FLAG managment after\n");
             // Check if conversion was valid
             if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
                 printf("Invalid index!!\n");
@@ -280,17 +250,13 @@ void *management_cli(void *) {
             }
             printf("Table size: %d\n", table->active_entries);
             int out = remove_entry(table, ind_num);
-            if (out == 0) {
-                printf("Successfully removed element at index: %d\n", ind_num);
-            }
-            else if (out == -1){
+            if (out == -1) {
                 printf("Entry does not exist\n");
+               
             }
             else {
-                printf("Error in remove_entry()\n");
+                printf("Successfully removed element at index: %d\n", ind_num);
             }
-            printf("Active check: %d\n", table->table[ind_num].active);
-            printf("New Table size: %d", table->active_entries);
 
         }
         
