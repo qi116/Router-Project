@@ -67,10 +67,36 @@ Indexing:
 2 -> udp
 3 -> icmp
 */
-void print_nat_table(int index) {
-    printf("%d\n", index);
-}
 
+void print_nat_table(nat_table_t *nat_table) {
+    printf("Dumping %d entries:\n", nat_table->active_entries);
+    printf("Index | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | Protocol \n");
+    printf("-----------------------------------------------------------------------------------------------------------\n");
+
+    for (int i = 0; i < NAT_SIZE; i++) {
+        if (nat_table->table[i].active) {
+            nat_entry_t entry = nat_table->table[i];
+
+            struct in_addr ext_ip, int_ip;
+            ext_ip.s_addr = entry.external.ip;
+            int_ip.s_addr = entry.internal.ip;
+            char * proto_name;
+            switch (entry.proto) {
+                case IPPROTO_ICMP:
+                    proto_name = "ICMP";
+                    break;
+                case IPPROTO_TCP:
+                    proto_name = "TCP";
+                    break;
+                case IPPROTO_UDP:
+                    proto_name = "UDP";
+                    break;
+            }
+
+            printf("%5d | %19s | %21d | %19s | %21d | %8s \n", i, inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
+        }
+    }
+}
 /*
     Takes an ip as a string. Like "8.8.8.8" or host name like "www.google.com"
     Be careful! Code injection vulnerability...
@@ -181,6 +207,93 @@ void *management_cli(void *) {
             // Only allowing hard coded IP for google because otherwise code injection is possible.
             //ping("8.8.8.8");
         }
+        else if (q[0] == '3') {
+            printf("Print NAT Table \n");
+            puts("  1 - UDP");
+            puts("  2 - TCP");
+            puts("  3 - ICMP");
+            printf("NAT Table number: ");
+            fgets(q, sizeof(q), stdin);
+            nat_table_t table = udp_table;
+            if(q[0] == '1') {
+                printf("UDP NAT Table: \n");
+                table = udp_table;
+            }
+            else if(q[0] == '2') {
+                printf("TCP NAT Table: \n");
+                table = tcp_table;
+            }
+            else if(q[0] == '3') {
+                printf("ICMP NAT Table: \n");
+                table = icmp_table;
+            }
+            else {
+                printf("Invalid table number\n");
+                continue;
+            }
+            print_nat_table(&table);
+        }
+        else if (q[0] == '4') {
+            // Get table
+            printf("Pick a NAT table to delete from\n");
+            puts("  1 - UDP");
+            puts("  2 - TCP");
+            puts("  3 - ICMP");
+            printf("NAT Table number: ");
+            fgets(q, sizeof(q), stdin);
+
+            nat_table_t *table = &udp_table;
+            if(q[0] == '1') {
+                printf("UDP NAT Table \n");
+                table = &udp_table;
+            }
+            else if(q[0] == '2') {
+                printf("TCP NAT Table \n");
+                table = &tcp_table;
+            }
+            else if(q[0] == '3') {
+                printf("ICMP NAT Table \n");
+                table = &icmp_table;
+            }
+            else {
+                printf("Invalid table number\n");
+                continue;
+            }
+
+            // Get index
+            printf("Index to remove: ");
+            char ind[5]; 
+            fgets(ind, sizeof(ind), stdin);
+            ind[strcspn(ind, "\n")] = 0;
+
+            int ind_num;
+            char *endptr;
+
+            printf("FLAG managment before\n");
+
+            ind_num = strtol(ind, &endptr, 10);
+            printf("FLAG managment after\n");
+            // Check if conversion was valid
+            if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
+                printf("Invalid index!!\n");
+                continue;
+            }
+            printf("Table size: %d\n", table->active_entries);
+            int out = remove_entry(table, ind_num);
+            if (out == 0) {
+                printf("Successfully removed element at index: %d\n", ind_num);
+            }
+            else if (out == -1){
+                printf("Entry does not exist\n");
+            }
+            else {
+                printf("Error in remove_entry()\n");
+            }
+            printf("Active check: %d\n", table->table[ind_num].active);
+            printf("New Table size: %d", table->active_entries);
+
+        }
+        
         else if (strstr(q, "help")) { print_help(); }
         else
         if (strstr(q, "exit")) { puts("Goodbye"); break; }
