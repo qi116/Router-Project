@@ -3,6 +3,7 @@ CS 53600 wireless router project
 ## Compilation
 - Run `make clean` to clear object files and executable
 - Run `make` to create object files and executables
+- Run `./router` (as root) or `sudo ./router`
 ## Functionality
 - Connects to the Internet (e.g., to an ISP’s modem)
 - Also acts as a Wi-Fi access point and offers Internet service to one or more hosts

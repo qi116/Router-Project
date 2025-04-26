@@ -19,6 +19,8 @@
 #include <net/if_arp.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
+#include <linux/ethtool.h>
+#include <linux/sockios.h>
 
 #include "init.h"
 #include "globals.h"
@@ -248,6 +250,36 @@ void init_gateway_mac() {
     memcpy(gateway_mac, mac, 6);
 }
 
+int disable_gso_gro_tso(const char *iface) {
+    int sock = socket(AF_INET, SOCK_DGRAM, 0);
+    if (sock < 0) {
+        perror("socket");
+        return -1;
+    }
+
+    struct ifreq ifr;
+    struct ethtool_value eval;
+
+    memset(&ifr, 0, sizeof(ifr));
+    strncpy(ifr.ifr_name, iface, IFNAMSIZ);
+
+    eval.cmd = ETHTOOL_SGSO;   // Disable GSO
+    eval.data = 0;
+    ifr.ifr_data = (char *)&eval;
+    ioctl(sock, SIOCETHTOOL, &ifr);
+
+    eval.cmd = ETHTOOL_SGRO;   // Disable GRO
+    eval.data = 0;
+    ioctl(sock, SIOCETHTOOL, &ifr);
+
+    eval.cmd = ETHTOOL_STSO;   // Disable TSO
+    eval.data = 0;
+    ioctl(sock, SIOCETHTOOL, &ifr);
+
+    close(sock);
+    return 0;
+}
+
 // obtain the ip address (as an integer) of a given interface
 uint32_t get_ip(char *interface) {
     struct ifreq ifr;
@@ -325,8 +357,3 @@ void init_firewalls() {
     system("ufw allow out proto udp from any port 67 to any port 68");
     system("ufw enable");
 }
-
-// int main() {
-//     // init_socket(true);
-//     init_gateway_mac();
-// }

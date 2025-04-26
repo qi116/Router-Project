@@ -36,6 +36,8 @@
 int main() {
     // initialize firewalls
     init_firewalls();
+    disable_gso_gro_tso(INT_INTERFACE);
+    disable_gso_gro_tso(EXT_INTERFACE);
 
     // initialize raw sockets
     printf("Attempt to set up the in and out raw sockets\n");
