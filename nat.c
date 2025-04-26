@@ -174,11 +174,11 @@ void *incoming_nat(void *args) {
                 struct tcphdr *tcp = (struct tcphdr *) ((char *) ip + ip->ihl * 4);
                 
                 // get ext dest port
-                internal.ip = ntohl(ip->saddr);
-                internal.port_id = ntohs(tcp->source);
+                internal.ip = ntohl(ip->daddr);
+                internal.port_id = ntohs(tcp->dest);
 
-                external.ip = ntohl(ip->daddr);
-                external.port_id = ntohs(tcp->dest); 
+                external.ip = ntohl(ip->saddr);
+                external.port_id = ntohs(tcp->source); 
 
                 // translate to internal ip:port
                 int_ip_port = incoming_translation(&tcp_table, internal, external);
@@ -186,6 +186,9 @@ void *incoming_nat(void *args) {
                     // no entry in nat table, ignore
                     continue;
                 }
+
+                memcpy(eth->h_source, internal_mac, ETH_ALEN);
+                ip_to_mac(eth->h_dest, int_ip_port.ip);
 
                 // rewrite ip header
                 ip->daddr = htonl(int_ip_port.ip);
@@ -366,10 +369,10 @@ void *outgoing_nat(void *args) {
                     case IPPROTO_TCP:
                         struct tcphdr *tcp = (struct tcphdr *)((char *)ip+ip->ihl*4);
                         // check if internal IP + port is in NAT table
-                        internal.ip = ip->saddr;
+                        internal.ip = ntohl(ip->saddr);
                         internal.port_id = ntohs(tcp->source);
 
-                        external.ip = ip->daddr;
+                        external.ip = ntohl(ip->daddr);
                         external.port_id = ntohs(tcp->dest); 
 
                         ext_entry = outgoing_translation(&tcp_table, IPPROTO_TCP, internal, external);
@@ -379,19 +382,19 @@ void *outgoing_nat(void *args) {
                         }
                         else {
                             // rewrite the ethernet header (update source and destination)
-                            memcpy(eth->h_source, eth->h_dest, ETH_ALEN);
+                            memcpy(eth->h_source, external_mac, ETH_ALEN);
                             memcpy(eth->h_dest, gateway_mac, ETH_ALEN);
                             // rewrite ip header
                             ip->saddr = htonl(public_ip);
-                            ip->daddr = htonl(ext_entry.ip);
+                            // ip->daddr = htonl(ext_entry.ip);
                             // apply the translated port to the tcp port number
                             tcp->source = htons(ext_entry.port_id);
                             // recompute the ip checksum and transport checksum
                             ip->check = 0;
-                            ip->check = ones_complement_checksum(ip, ip->ihl * 4);
+                            ip->check = htons(ones_complement_checksum(ip, ip->ihl * 4));
 
                             tcp->check = 0;
-                            tcp->check = transport_checksum(ip, tcp, IPPROTO_TCP);
+                            tcp->check = htons(transport_checksum(ip, tcp, IPPROTO_TCP));
                         }
 
                         // struct tcphdr *tcp = (struct tcphdr *)((char *)ip+ip->ihl*4)
