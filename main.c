@@ -34,6 +34,9 @@
 
 
 int main() {
+    // initialize firewalls
+    init_firewalls();
+
     // initialize raw sockets
     printf("Attempt to set up the in and out raw sockets\n");
 

@@ -20,6 +20,7 @@
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
 
+#include "init.h"
 #include "globals.h"
 
 /**
@@ -314,6 +315,15 @@ void get_set_ip_test() {
     uint32_t ip = get_ip("enp0s9");
     struct in_addr in = { .s_addr = ip };
     printf("The ip address is %s\n", inet_ntoa(in));
+}
+
+void init_firewalls() {
+    system("ufw reset");
+    system("ufw default deny outgoing");
+    system("ufw default deny incoming");
+    system("ufw allow proto udp from any port 68 to any port 67");
+    system("ufw allow out proto udp from any port 67 to any port 68");
+    system("ufw enable");
 }
 
 // int main() {
