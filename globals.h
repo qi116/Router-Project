@@ -12,6 +12,9 @@
 #define EXT_INTERFACE "enp0s8"
 #define INT_INTERFACE "enp0s9"
 
+extern int insocket;
+extern int outsocket;
+
 // TODO - include all possible globally shared variables
 extern uint32_t public_ip;                          // public ip address of the router
 extern uint32_t internal_ip;

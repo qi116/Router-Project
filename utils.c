@@ -1,4 +1,5 @@
 // utils.c
+#include "globals.h"
 #include "utils.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,7 +10,20 @@
 #include <arpa/inet.h>
 #include <netinet/ip.h> // For struct iphdr
 
+/**
+ * Exits the program and closes the router
+ */
 
+void exit_router(int sig) {
+    printf("\nCaught SIGINT (Ctrl+C), exiting cleanly!\n");
+    // disable the firewall
+    system("ufw disable");
+    // free the socket descriptors
+    close(insocket);
+    close(outsocket);
+    // exit the program
+    exit(0);
+}
 
 void convert_id_to_ip(unsigned short id, struct iphdr *ip_hdr, bool src) {
     /* 

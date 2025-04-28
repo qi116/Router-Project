@@ -28,22 +28,30 @@
 #include <ctype.h>
 #include <limits.h>
 #include <pthread.h>
+#include <signal.h>
+
 #include "dhcp.h"
 #include "globals.h"
 #include "management_app.h"
 
-
 int main() {
+    // set up exiting the router when ctrl-C
+    struct sigaction sa;
+
+    sa.sa_handler = exit_router;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+
+    sigaction(SIGINT, &sa, NULL);
     // initialize firewalls
-    init_firewalls();
     disable_gso_gro_tso(INT_INTERFACE);
     disable_gso_gro_tso(EXT_INTERFACE);
 
     // initialize raw sockets
     printf("Attempt to set up the in and out raw sockets\n");
 
-    int insocket = init_raw_socket(true);
-    int outsocket = init_raw_socket(false);
+    insocket = init_raw_socket(true);
+    outsocket = init_raw_socket(false);
     init_socket_locks();
 
     printf("insocket: %d\noutsocket: %d\n", insocket, outsocket);
@@ -64,6 +72,8 @@ int main() {
     init_nat_table(&udp_table);
     init_nat_table(&icmp_table);
     printf("Initalized the nat tables\n");
+    
+    init_firewalls();
 
     // initialize threads 
     pthread_t management_app;
