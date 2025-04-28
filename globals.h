@@ -7,6 +7,7 @@
 #include <pthread.h>
 #include <time.h>
 #include "queue.h"
+#include <unistd.h>
 
 #define MAX_NAT_ENTRIES 65536
 #define EXT_INTERFACE "enp0s8"
@@ -52,5 +53,5 @@ struct lease_entry {
 
 extern struct lease_entry ip_pool[IP_POOL_SIZE];
 extern void initialize_ip_pool();
-
+void exit_router();
 #endif

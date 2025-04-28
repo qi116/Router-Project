@@ -18,6 +18,8 @@ uint32_t subnet_mask = 0x000F;      // suffix set to last octet (/8)
 unsigned char gateway_mac[6]; 
 unsigned char external_mac[6];
 unsigned char internal_mac[6];
+int insocket = 3;
+int outsocket = 4;
 
 nat_table_t udp_table;
 nat_table_t tcp_table;
@@ -56,6 +58,21 @@ void initialize_ip_pool() {
     initialize_ip_index_queue();
     dequeue(ip_index_queue);
     // next_available_ip += 1; // Ensures we start with 10.0.0.1 first
+}
+
+/**
+ * Exits the program and closes the router
+ */
+
+ void exit_router() {
+    printf("\nCaught SIGINT (Ctrl+C), exiting cleanly!\n");
+    // disable the firewall
+    system("ufw disable");
+    // free the socket descriptors
+    close(insocket);
+    close(outsocket);
+    // exit the program
+    _exit(0);
 }
 
 struct lease_entry ip_pool[IP_POOL_SIZE];
