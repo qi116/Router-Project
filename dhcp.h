@@ -28,6 +28,7 @@
 
 #define DHCP_MAGIC_COOKIE 0x63825363
 
+
 struct dhcp_packet {
     uint8_t op, htype, hlen, hops;
     uint32_t xid;

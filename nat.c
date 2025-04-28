@@ -330,9 +330,9 @@ void *outgoing_nat(void *args) {
     while (true) {
         int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, (struct sockaddr *) &saddr, (socklen_t *)&saddr_len);
     	
-	    printf("outgoing\n");
+	    // printf("outgoing\n");
         // display the packet
-        display_packet(buff);
+        // display_packet(buff);
 
         if (len < 0) {
             perror("recvfrom error");
@@ -412,8 +412,8 @@ void *outgoing_nat(void *args) {
                         external.port_id = ntohs(udp->dest); 
 
                         ext_entry = outgoing_translation(&udp_table, IPPROTO_UDP, internal, external);
-                        printf("dump nat after outgoing trans\n");
-                        dump_nat_table(&udp_table);
+                        // printf("dump nat after outgoing trans\n");
+                        // dump_nat_table(&udp_table);
                         if (ext_entry.ip == 0 && ext_entry.port_id == 0) {
                             // no entry in nat table, ignore
                             continue;
@@ -480,9 +480,9 @@ void *outgoing_nat(void *args) {
                     default:
                         continue;
                 }
-		        printf("Translated packet:\n");
+		        // printf("Translated packet:\n");
                 // display the packet
-                display_packet(buff);
+                // display_packet(buff);
 
                 // send the packet to the outsocket
                 send_packet(outsocket, EXT_INTERFACE, buff, len);

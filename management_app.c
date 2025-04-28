@@ -138,13 +138,35 @@ void ping_sock(char *host) {
 
     socklen_t addr_len = sizeof(addr);
     char recv_buf[1024];
-    if (recvfrom(sock, recv_buf, sizeof(recv_buf), 0,
-                 (struct sockaddr*)&addr, &addr_len) <= 0) {
+    uint bytes_received = 0;
+    if ((bytes_received = recvfrom(sock, recv_buf, sizeof(recv_buf), 0,
+                 (struct sockaddr*)&addr, &addr_len)) <= 0) {
         perror("recvfrom");
         return;
     }
 
-    printf("Ping to %s: Success\n", host);
+    if (bytes_received <= 0) {
+        perror("recvfrom");
+        return;
+    }
+    
+    // Skip IP header
+    struct iphdr *ip_hdr = (struct iphdr *)recv_buf;
+    int ip_hdr_len = ip_hdr->ihl * 4;  // ihl is the number of 32-bit words
+    if (bytes_received < ip_hdr_len + sizeof(struct icmphdr)) {
+        fprintf(stderr, "Packet too short\n");
+        return;
+    }
+    
+    struct icmphdr *icmp_hdr_recv = (struct icmphdr *)(recv_buf + ip_hdr_len);
+    
+    if (icmp_hdr_recv->type == ICMP_ECHOREPLY &&
+        icmp_hdr_recv->un.echo.id == getpid() &&
+        icmp_hdr_recv->un.echo.sequence == 1) {
+        printf("Ping to %s: Success\n", host);
+    } else {
+        printf("Ping to %s: Failed (no echo reply)\n", host);
+    }
     close(sock);
 
 }
