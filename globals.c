@@ -65,7 +65,7 @@ void initialize_ip_pool() {
  */
 
  void exit_router() {
-    printf("\nCaught SIGINT (Ctrl+C), exiting cleanly!\n");
+    printf("\nCleaning up firewalls and exiting. One second...\n");
     // disable the firewall
     system("ufw disable");
     // free the socket descriptors
