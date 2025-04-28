@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -g
+CFLAGS = -Wall -Wextra -Werror -g
 
 SRC = utils.c
 TEST_SRC = tests/test_utils.c
@@ -14,10 +14,10 @@ OBJ_FILES = $(patsubst %.c,$(OBJ_DIR)/%.o,$(SRCS))
 MAIN_SRC = main.c dhcp.c hash.c globals.c queue.c management_app.c
 MAIN_EXEC = main
 
-all: $(TEST_EXEC) $(MAIN_EXEC)
+# all: $(TEST_EXEC) $(MAIN_EXEC)
 
-myrouter: $(OBJ_FILES)
-	$(CC) $(CFLAGS) -o $@ $^
+all: $(OBJ_FILES)
+	$(CC) $(CFLAGS) -o router $^ -lpthread
 
 # Ensure obj directory exists
 # $(OBJ_DIR):
@@ -49,5 +49,6 @@ $(OBJ_DIR)/%.o: %.c
 
 clean:
 	rm -rf $(OBJ_DIR) $(TEST_EXEC) $(MAIN_EXEC)
+	rm router
 
 .PHONY: all clean

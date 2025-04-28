@@ -1,10 +1,17 @@
 # CS536 Wireless Router Project
 CS 53600 wireless router project
-## Goals
+## Compilation
+- Run `make clean` to clear object files and executable
+- Run `make` to create object files and executables
+- Run `./router` (as root) or `sudo ./router`
+## Functionality
 - Connects to the Internet (e.g., to an ISP’s modem)
 - Also acts as a Wi-Fi access point and offers Internet service to one or more hosts
-    - Assigns an IP address to each via DHCP
+    - Assigns an IP address to each via DHCP --> DONE
     - Forwards packets between Wi-Fi hosts and the Internet
+        - Handles ICMP (ping) --> DONE
+        - Handles UDP
+        - Handles TCP
     - Performs NAPT translation before forwarding a packet
 ## Hints
 - When the router starts, it will receive the IP address of a default router from the ISP

@@ -34,17 +34,25 @@
 
 
 int main() {
+    // initialize firewalls
+    init_firewalls();
+    disable_gso_gro_tso(INT_INTERFACE);
+    disable_gso_gro_tso(EXT_INTERFACE);
+
     // initialize raw sockets
     printf("Attempt to set up the in and out raw sockets\n");
 
     int insocket = init_raw_socket(true);
     int outsocket = init_raw_socket(false);
 
+    printf("insocket: %d\noutsocket: %d\n", insocket, outsocket);
+
     // Initialize public variables
-    printf("Attempt to obtain the gateway mac address\n");
     init_gateway_mac();
+    get_mac_address_from_interface(EXT_INTERFACE, external_mac);
+    get_mac_address_from_interface(INT_INTERFACE, internal_mac);
     printf("Obtained the gateway mac address\n");
-    public_ip = get_ip(EXT_INTERFACE);
+    public_ip = ntohl(get_ip(EXT_INTERFACE));
     printf("Obtained the external IP address of ther router\n");
     // TODO - this currently sets the internal interface IP
     set_ip(INT_INTERFACE, htonl(0x0A000001));

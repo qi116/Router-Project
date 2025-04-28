@@ -19,7 +19,10 @@
 #include <net/if_arp.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
+#include <linux/ethtool.h>
+#include <linux/sockios.h>
 
+#include "init.h"
 #include "globals.h"
 
 /**
@@ -43,11 +46,15 @@ int init_raw_socket(bool internal) {
     // struct sockaddr saddr; // commong socket getting incoming messages 
     struct ifreq myreq;
 
-    if (!internal)
+    int ifindex;
+    if (!internal) {
         strncpy(myreq.ifr_name, "enp0s8", IFNAMSIZ);
-    else 
+        ifindex = if_nametoindex("enp0s8");
+    }
+    else { 
         strncpy(myreq.ifr_name, "enp0s9", IFNAMSIZ);
-
+        ifindex = if_nametoindex("enp0s9");
+    }
     // obtain flags of the interface
     if (ioctl(rawsock, SIOCGIFFLAGS, &myreq) == -1) {
         perror("ioctl-get");
@@ -61,7 +68,18 @@ int init_raw_socket(bool internal) {
     // apply the flags to the interface
     if (ioctl(rawsock, SIOCSIFFLAGS, &myreq) == -1) {
         perror("ioctl-set");
-    exit(1); 
+        exit(1);
+    }
+
+    struct sockaddr_ll sll;
+    memset(&sll, 0, sizeof(sll));
+    sll.sll_family   = AF_PACKET;
+    sll.sll_protocol = htons(ETH_P_ALL);
+    sll.sll_ifindex  = ifindex;
+
+    if (bind(rawsock, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
+        perror("bind");
+        exit(1);
     }
 
     return rawsock;
@@ -143,6 +161,30 @@ uint32_t get_default_gateway() {
     return gateway;
 }
 
+int get_mac_address_from_interface(const char *iface, unsigned char mac[6]) {
+    int sockfd;
+    struct ifreq ifr;
+
+    sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (sockfd < 0) {
+        perror("socket");
+        return -1;
+    }
+
+    strncpy(ifr.ifr_name, iface, IFNAMSIZ);
+    ifr.ifr_name[IFNAMSIZ - 1] = '\0';  // ensure null-terminated
+
+    if (ioctl(sockfd, SIOCGIFHWADDR, &ifr) == -1) {
+        perror("ioctl(SIOCGIFHWADDR)");
+        close(sockfd);
+        return -1;
+    }
+
+    memcpy(mac, ifr.ifr_hwaddr.sa_data, 6);
+    close(sockfd);
+    return 0;
+}
+
 int get_mac_from_ip(const char *iface, uint32_t ip, unsigned char mac[6]) {
     int sockfd;
     struct arpreq req;
@@ -175,7 +217,7 @@ int get_mac_from_ip(const char *iface, uint32_t ip, unsigned char mac[6]) {
     }
 
     memcpy(mac, req.arp_ha.sa_data, 6);
-    printf("mac address: %x\n", mac);
+    printf("mac address: %s\n", mac);
     close(sockfd);
     return 0;
 }
@@ -190,7 +232,7 @@ void init_gateway_mac() {
         // uint32_t gw_ip = htonl(0x0A00020F);
         struct in_addr _in;
         _in.s_addr = gw_ip;
-        printf("External IP is %s\n", inet_ntoa(_in));
+        printf("Default Gateway IP is %s\n", inet_ntoa(_in));
 
         struct in_addr addr;
         addr.s_addr = gw_ip;
@@ -206,6 +248,36 @@ void init_gateway_mac() {
     
     // store the mac address in gateway_mac
     memcpy(gateway_mac, mac, 6);
+}
+
+int disable_gso_gro_tso(const char *iface) {
+    int sock = socket(AF_INET, SOCK_DGRAM, 0);
+    if (sock < 0) {
+        perror("socket");
+        return -1;
+    }
+
+    struct ifreq ifr;
+    struct ethtool_value eval;
+
+    memset(&ifr, 0, sizeof(ifr));
+    strncpy(ifr.ifr_name, iface, IFNAMSIZ);
+
+    eval.cmd = ETHTOOL_SGSO;   // Disable GSO
+    eval.data = 0;
+    ifr.ifr_data = (char *)&eval;
+    ioctl(sock, SIOCETHTOOL, &ifr);
+
+    eval.cmd = ETHTOOL_SGRO;   // Disable GRO
+    eval.data = 0;
+    ioctl(sock, SIOCETHTOOL, &ifr);
+
+    eval.cmd = ETHTOOL_STSO;   // Disable TSO
+    eval.data = 0;
+    ioctl(sock, SIOCETHTOOL, &ifr);
+
+    close(sock);
+    return 0;
 }
 
 // obtain the ip address (as an integer) of a given interface
@@ -277,7 +349,11 @@ void get_set_ip_test() {
     printf("The ip address is %s\n", inet_ntoa(in));
 }
 
-// int main() {
-//     // init_socket(true);
-//     init_gateway_mac();
-// }
+void init_firewalls() {
+    system("ufw reset");
+    system("ufw default deny outgoing");
+    system("ufw default deny incoming");
+    system("ufw allow proto udp from any port 68 to any port 67");
+    system("ufw allow out proto udp from any port 67 to any port 68");
+    system("ufw enable");
+}
