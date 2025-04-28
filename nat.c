@@ -148,7 +148,7 @@ void *incoming_nat(void *args) {
     while ((len = recvfrom(outsocket, buff, 1500, 0, &saddr, (socklen_t *) &saddr_len)) > 0) {
         struct ethhdr *eth = (struct ethhdr *) (buff);
 
-    	printf("incoming\n");
+    	// printf("incoming\n");
 
         // sanity check ethernet MAC address (maybe)
         
@@ -159,7 +159,7 @@ void *incoming_nat(void *args) {
         }
 
         // displays the initial pakcet
-        display_packet(buff);
+        // display_packet(buff);
 
         // read ip headers
         struct iphdr *ip = (struct iphdr *) (buff + sizeof(struct ethhdr));
@@ -213,9 +213,9 @@ void *incoming_nat(void *args) {
                 // translate to internal ip:port
                 int_ip_port = incoming_translation(&udp_table, internal, external);
                 if (int_ip_port.ip == 0 && int_ip_port.port_id == 0) {
-                    printf("No entry in the NAT table, ignore\n");
-                    printf("Dumping nat table after internal thing\n");
-                    dump_nat_table(&udp_table);
+                    // printf("No entry in the NAT table, ignore\n");
+                    // printf("Dumping nat table after internal thing\n");
+                    // dump_nat_table(&udp_table);
                     // no entry in nat table, ignore
                     continue;
                 }
@@ -250,9 +250,9 @@ void *incoming_nat(void *args) {
                     // translate to internal ip:port
                     int_ip_port = incoming_translation(&icmp_table, internal, external);
                     if (int_ip_port.ip == 0 && int_ip_port.port_id == 0) {
-                        printf("Can't find entry in the NAT table, will ignore\n");
-                        printf("Dumping nat table after internal thing\n");
-                        dump_nat_table(&icmp_table);
+                        // printf("Can't find entry in the NAT table, will ignore\n");
+                        // printf("Dumping nat table after internal thing\n");
+                        // dump_nat_table(&icmp_table);
                         // no entry in nat table, ignore
                         continue;
                     }

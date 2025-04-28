@@ -179,7 +179,7 @@ void *management_cli(void *) {
             
             ping_sock(q);
             // Only allowing hard coded IP for google because otherwise code injection is possible.
-            //ping("8.8.8.8");
+            // ping("8.8.8.8");
         }
         else if (strstr(q, "help")) { print_help(); }
         else
