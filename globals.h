@@ -33,6 +33,7 @@ extern pthread_rwlock_t nat_lock;
 
 #define IP_POOL_SIZE 10 //can increase this later
 #define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
+
 #define LEASE_SECONDS 10 //86400
 
 

@@ -284,7 +284,7 @@ void *management_cli(void *) {
         
         else if (strstr(q, "help")) { print_help(); }
         else
-        if (strstr(q, "exit")) { puts("Goodbye"); break; }
+        if (strstr(q, "exit")) { puts("Goodbye"); exit(0); break; }
         else puts("I don't understand. Type 'help'");
     }
 
