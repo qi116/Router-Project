@@ -101,17 +101,19 @@ bool isDestInternal(uint32_t ip) {
  * Sends the Ethernet frame (pakcet) to the socket, and interface specified
  */
 
-void send_packet(int socket, char *if_name, char *buff, int data_len) {
+void send_packet(int socket, char *if_name, char *buff, int data_len, unsigned char dest_mac[]) {
     struct sockaddr_ll sll;
     sll.sll_family = AF_PACKET;
     sll.sll_protocol = htons(ETH_P_ALL);
     sll.sll_ifindex = if_nametoindex(if_name);
-    // sll.sll_halen = ETH_ALEN;
-    // for (int i = 0; i < ETH_ALEN; i++) {
-    //     sll.sll_addr[i] = eth->h_dest[i];
-    // }
+    sll.sll_halen = ETH_ALEN;
+    memcpy(sll.sll_addr, dest_mac, ETH_ALEN);
 
-    sendto(socket, buff, data_len, 0, (struct sockaddr *)&sll, sizeof(sll));
+    if (sendto(socket, buff, data_len, 0, (struct sockaddr *)&sll, sizeof(sll)) == -1) {
+        perror("sendto");
+        printf("interface name: %s\n", if_name);
+        exit(1);
+    }
 }
 
 /**
@@ -144,9 +146,7 @@ void *incoming_nat(void *args) {
 
     // repeatedly reads next packet from the internet
     while (true) {
-        //pthread_mutex_lock(&ext_lock);
         int len = recvfrom(outsocket, buff, 1500, 0, &saddr, (socklen_t *)&saddr_len);
-        //pthread_mutex_unlock(&ext_lock);
 
         if (len < 0) {
             perror("recvfrom error");
@@ -186,12 +186,10 @@ void *incoming_nat(void *args) {
 
                 // grab tcp src and dst port
                 source.port_id = ntohs(tcp->source);
-                dest.port_id = ntohs(tcp->dest);                
+                dest.port_id = ntohs(tcp->dest);
 
                 // perform translation
-                pthread_mutex_lock(&int_lock);
                 translated = incoming_translation(&tcp_table, dest, source);
-                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // no entry in nat table, ignore
@@ -217,12 +215,10 @@ void *incoming_nat(void *args) {
 
                 // grab udp src and dst port
                 source.port_id = ntohs(udp->source);
-                dest.port_id = ntohs(udp->dest);               
+                dest.port_id = ntohs(udp->dest);
 
                 // perform translation
-                pthread_mutex_lock(&int_lock);
                 translated = incoming_translation(&udp_table, dest, source);
-                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // no entry in nat table, ignore
@@ -245,7 +241,7 @@ void *incoming_nat(void *args) {
                 break;
             case IPPROTO_ICMP:
                 struct icmphdr *icmp = (struct icmphdr *)((char *)ip + ip->ihl * 4);
-                if (!(icmp->type == ICMP_ECHOREPLY || icmp->type == ICMP_ECHO)) {
+                if (icmp->type != ICMP_ECHOREPLY && icmp->type != ICMP_ECHO) {
                     // not a ping request icmp packet, ignore
                     continue;
                 }
@@ -255,13 +251,10 @@ void *incoming_nat(void *args) {
                 dest.port_id = ntohs(icmp->un.echo.id);
 
                 // perform translation
-                pthread_mutex_lock(&int_lock);
                 translated = incoming_translation(&icmp_table, dest, source);
-                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // no entry in nat table, ignore
-			printf(stderr, "sdklajfla;dskjfa;ldskjf;ladskjf;aldskjf;ladsfja;ldskjf\n");
                     continue;
                 }
                 // rewrite eth src and dst with next hop
@@ -283,15 +276,12 @@ void *incoming_nat(void *args) {
                 // do not process the packet
                 continue;
         }
-        // also removing this print breaks the router
-        //printf("Translated incoming packet:\n");
+
         // display the packet
         // display_packet(buff);
 
         // send the packet to the insocket
-        //pthread_mutex_lock(&int_lock);
-        send_packet(insocket, INT_INTERFACE, buff, len);
-        //pthread_mutex_unlock(&int_lock);
+        send_packet(insocket, INT_INTERFACE, buff, len, eth->h_dest);
     }
 
     return NULL;
@@ -342,10 +332,10 @@ void *outgoing_nat(void *args) {
 
         struct ethhdr *eth = (struct ethhdr *)buff;
 
-        if (!memcmp(internal_mac, eth->h_dest, ETH_ALEN)) {
-            // destination is not our router, ignore
-            continue;
-        }
+        // if (!memcmp(internal_mac, eth->h_dest, ETH_ALEN)) {
+        //     // destination is not our router, ignore
+        //     continue;
+        // }
 
         // rewrite eth src and dst with next hop
         memcpy(eth->h_source, external_mac, ETH_ALEN);
@@ -385,9 +375,7 @@ void *outgoing_nat(void *args) {
                 dest.port_id = ntohs(tcp->dest);
 
                 // perform translation (and add/update entry)
-                pthread_mutex_lock(&int_lock);
                 translated = outgoing_translation(&tcp_table, IPPROTO_TCP, source, dest);
-                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // can't translate (no table space left), ignore
@@ -407,9 +395,7 @@ void *outgoing_nat(void *args) {
                 dest.port_id = ntohs(udp->dest);
 
                 // perform translation (and add/update entry)
-                pthread_mutex_lock(&int_lock);
                 translated = outgoing_translation(&udp_table, IPPROTO_UDP, source, dest);
-                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // can't translate (no table space left), ignore
@@ -423,7 +409,7 @@ void *outgoing_nat(void *args) {
                 break;
             case IPPROTO_ICMP:
                 struct icmphdr *icmp = (struct icmphdr *)((char *)ip + ip->ihl * 4);
-                if (!(icmp->type == ICMP_ECHOREPLY || icmp->type == ICMP_ECHO)) {
+                if (icmp->type != ICMP_ECHOREPLY && icmp->type != ICMP_ECHO) {
                     // non-ping icmp request, ignore
                     continue;
                 }
@@ -432,9 +418,7 @@ void *outgoing_nat(void *args) {
                 source.port_id = ntohs(icmp->un.echo.id);
 
                 // perform translation (and add entry)
-                pthread_mutex_lock(&int_lock);
                 translated = outgoing_translation(&icmp_table, IPPROTO_ICMP, source, dest);
-                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // can't translate (no table space left), ignore
@@ -451,15 +435,13 @@ void *outgoing_nat(void *args) {
                 continue;
         }
 
-        // do not remove this print, the code for some reason breaks
-        printf("translated outgoing\n");
         // display the packet
         // display_packet(buff);
 
         // send the packet to the outsocket
-        //pthread_mutex_lock(&ext_lock);
-        send_packet(outsocket, EXT_INTERFACE, buff, len);
-        //pthread_mutex_unlock(&ext_lock);
+        // pthread_mutex_lock(&ext_lock);
+        send_packet(outsocket, EXT_INTERFACE, buff, len, eth->h_dest);
+        // pthread_mutex_unlock(&ext_lock);
     }
     return NULL;
 }
