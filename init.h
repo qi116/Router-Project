@@ -13,6 +13,7 @@ int get_mac_address_from_interface(const char *, unsigned char[6]);
 int get_mac_from_ip(const char *, uint32_t, unsigned char[6]);
 void init_gateway_mac();
 void init_firewalls();                          // initialize the firewalls for tcp
+void init_socket_locks();
 
 int disable_gso_gro_tso(const char *iface);     // disables packet offload
 

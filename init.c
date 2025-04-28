@@ -357,3 +357,15 @@ void init_firewalls() {
     system("ufw allow out proto udp from any port 67 to any port 68");
     system("ufw enable");
 }
+
+void init_socket_locks() {
+    if (pthread_mutex_init(&ext_lock, NULL) != 0) {
+        perror("mutex");
+        exit(1);
+    }
+
+    if (pthread_mutex_init(&int_lock, NULL) != 0) { 
+        perror("mutex");
+        exit(1);
+    } 
+}

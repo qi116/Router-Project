@@ -21,7 +21,7 @@ typedef struct {
 
 uint16_t transport_checksum(struct iphdr *, void *, uint8_t);
 bool isDestInternal(uint32_t ip);
-void send_packet(int, char *, char *, int);
+void send_packet(int, char *, char *, int, unsigned char[]);
 void *incoming_nat(void *);
 void *outgoing_nat(void *);
 void display_packet(char *);
