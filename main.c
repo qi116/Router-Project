@@ -44,6 +44,7 @@ int main() {
 
     int insocket = init_raw_socket(true);
     int outsocket = init_raw_socket(false);
+    init_socket_locks();
 
     printf("insocket: %d\noutsocket: %d\n", insocket, outsocket);
 

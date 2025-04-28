@@ -24,7 +24,9 @@ nat_table_t tcp_table;
 nat_table_t icmp_table;
 
 // TODO - all locks
-pthread_rwlock_t nat_lock = PTHREAD_RWLOCK_INITIALIZER;
+// pthread_rwlock_t nat_lock = PTHREAD_RWLOCK_INITIALIZER;
+pthread_mutex_t ext_lock;
+pthread_mutex_t int_lock;
 
 // int next_available_ip = 0;
 

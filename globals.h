@@ -27,7 +27,8 @@ extern nat_table_t icmp_table;
                                                     // DHCP table
 
 // TODO - all possible mutex locks
-
+extern pthread_mutex_t ext_lock;
+extern pthread_mutex_t int_lock;
 extern pthread_rwlock_t nat_lock;
 
 #define IP_POOL_SIZE 10 //can increase this later
