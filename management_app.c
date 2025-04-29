@@ -8,12 +8,69 @@ void print_help(void) {
     puts("  2 - Ping");
     puts("  3 - Show NAT table");
     puts("  4 - Remove element from NAT table");
+    puts("  5 - Show router statistics");
     puts("  exit - Exit the router");
 
     
 
     // Add more commands as needed
 }
+
+#include <stdio.h>
+#include <unistd.h>
+#include <termios.h>
+#include <fcntl.h>
+#include <time.h>
+
+void print_stats(void) {
+    // Set stdin to non-blocking and non-canonical mode
+    struct termios oldt, newt;
+    tcgetattr(STDIN_FILENO, &oldt);
+    newt = oldt;
+    newt.c_lflag &= ~(ICANON | ECHO); // Disable buffering and echo
+    tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+    fcntl(STDIN_FILENO, F_SETFL, O_NONBLOCK); // Non-blocking input
+
+    while (1) {
+        if (time(NULL) - packet_data_incoming.start_window_time >= DATA_WINDOW_SIZE) {
+            packet_data_incoming.previous_rate = packet_data_incoming.byte_count / DATA_WINDOW_SIZE;
+            packet_data_incoming.start_window_time = time(NULL);
+            packet_data_incoming.total_bytes += packet_data_incoming.byte_count;
+            packet_data_incoming.total_packets += packet_data_incoming.packet_count;
+            packet_data_incoming.byte_count = 0;
+            packet_data_incoming.packet_count = 0;
+        }
+
+        if (time(NULL) - packet_data_outgoing.start_window_time >= DATA_WINDOW_SIZE) {
+            packet_data_outgoing.previous_rate = packet_data_outgoing.byte_count / DATA_WINDOW_SIZE;
+            packet_data_outgoing.start_window_time = time(NULL);
+            packet_data_outgoing.total_bytes += packet_data_outgoing.byte_count;
+            packet_data_outgoing.total_packets += packet_data_outgoing.packet_count;
+            packet_data_outgoing.byte_count = 0;
+            packet_data_outgoing.packet_count = 0;
+        }
+
+        printf("\nRouter incoming data rate: %d bytes/s \n", packet_data_incoming.previous_rate);
+        printf("Router outgoing data rate: %d bytes/s \n", packet_data_outgoing.previous_rate);
+        printf("Total incoming data: %lu bytes \n", (unsigned long)packet_data_incoming.total_bytes);
+        printf("Total outgoing data: %lu bytes \n", (unsigned long)packet_data_outgoing.total_bytes);
+        printf("Total incoming packets: %lu \n", (unsigned long)packet_data_incoming.total_packets);
+        printf("Total outgoing packets: %lu \n\n", (unsigned long)packet_data_outgoing.total_packets);
+
+        printf("Press enter to exit or wait to refresh stats...\n");
+
+        sleep(3);  // Wait 3 second
+
+        if (getchar() != EOF) {
+            break;
+        }
+    }
+
+    // Restore terminal settings
+    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    fcntl(STDIN_FILENO, F_SETFL, 0);
+}
+
 
 void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");

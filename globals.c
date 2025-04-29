@@ -92,3 +92,6 @@ void exit_router_err() {
 }
 
 struct lease_entry ip_pool[IP_POOL_SIZE];
+
+struct packet_counter packet_data_outgoing;
+struct packet_counter packet_data_incoming;
