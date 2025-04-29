@@ -78,62 +78,6 @@ void init_nat_table(nat_table_t *nat_table) {
 }
 
 
-
-/**
- * Dumps given nat_table_t
- */
-void dump_nat_table(nat_table_t *nat_table) {
-    time_t cur_time = time(NULL);
-
-    printf("Dumping %d entries:\n", nat_table->active_entries);
-    printf("-------------------------------------------------------------------------------------------------------------------------------\n");
-    printf("| Protocol | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | NAT Port | Last used |\n");
-    printf("-------------------------------------------------------------------------------------------------------------------------------\n");
-
-    for (int i = 0; i < NAT_SIZE; i++) {
-        if (nat_table->table[i].active) {
-            nat_entry_t entry = nat_table->table[i];
-
-            if (cur_time - entry.last_used >= ENTRY_TIMEOUT) {
-                // if timed out, remove entry and continue
-                remove_entry(nat_table, i);
-                continue;
-            }
-
-            // prepare string for protocol name
-            char proto_name[20];
-            switch (entry.proto) {
-                case IPPROTO_ICMP:
-                    sprintf(proto_name, "ICMP");
-                    break;
-                case IPPROTO_TCP:
-                    sprintf(proto_name, "TCP");
-                    break;
-                case IPPROTO_UDP:
-                    sprintf(proto_name, "UDP");
-                    break;
-            }
-
-            // prepare for ip addr strings
-            struct in_addr int_ip, ext_ip;
-            char int_ip_str[20], ext_ip_str[20];
-            int_ip.s_addr = htonl(entry.internal.ip);
-            ext_ip.s_addr = htonl(entry.external.ip);
-            sprintf(int_ip_str, "%s", inet_ntoa(int_ip));
-            sprintf(ext_ip_str, "%s", inet_ntoa(ext_ip));
-
-            // prepare string for time
-            struct tm * time_info;
-            char time_str[10];
-            time_info = localtime(&entry.last_used);
-            strftime(time_str, 9, "%T", time_info);
-
-            printf("| %8s | %19s | %21d | %19s | %21d | %8d | %9s |\n",
-                proto_name, int_ip_str, entry.internal.port_id, ext_ip_str, entry.external.port_id, entry.nat.port_id, time_str);
-        }
-    }
-}
-
 /**
  * Adds entry to next available spot in NAT table
  * 
