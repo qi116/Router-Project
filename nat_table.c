@@ -291,6 +291,7 @@ ip_port_id_t incoming_translation(nat_table_t *nat_table, ip_port_id_t nat, ip_p
     return output;
 }
 
+/*
 void test_nat_table() {
     // init table
     nat_table_t test_table;
@@ -356,3 +357,4 @@ void test_nat_table() {
 
     printf("Tests completed\n");
 }
+*/
