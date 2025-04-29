@@ -85,10 +85,10 @@ void init_nat_table(nat_table_t *nat_table) {
 void dump_nat_table(nat_table_t *nat_table) {
     time_t cur_time = time(NULL);
 
-    // printf("Dumping %d entries:\n", nat_table->active_entries);
-    // printf("-------------------------------------------------------------------------------------------------------------------------------\n");
-    // printf("| Protocol | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | NAT Port | Last used |\n");
-    // printf("-------------------------------------------------------------------------------------------------------------------------------\n");
+    printf("Dumping %d entries:\n", nat_table->active_entries);
+    printf("-------------------------------------------------------------------------------------------------------------------------------\n");
+    printf("| Protocol | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | NAT Port | Last used |\n");
+    printf("-------------------------------------------------------------------------------------------------------------------------------\n");
 
     for (int i = 0; i < NAT_SIZE; i++) {
         if (nat_table->table[i].active) {
@@ -128,8 +128,8 @@ void dump_nat_table(nat_table_t *nat_table) {
             time_info = localtime(&entry.last_used);
             strftime(time_str, 9, "%T", time_info);
 
-            // printf("| %8s | %19s | %21d | %19s | %21d | %8d | %9s |\n",
-            //     proto_name, int_ip_str, entry.internal.port_id, ext_ip_str, entry.external.port_id, entry.nat.port_id, time_str);
+            printf("| %8s | %19s | %21d | %19s | %21d | %8d | %9s |\n",
+                proto_name, int_ip_str, entry.internal.port_id, ext_ip_str, entry.external.port_id, entry.nat.port_id, time_str);
         }
     }
 }

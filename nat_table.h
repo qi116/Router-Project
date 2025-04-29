@@ -10,10 +10,10 @@
 
 #define STARTING_PORT_ID 49152
 // Ensure PORT_ID_RANGE & NAT_SIZE <= MAX_QUEUE
-#define PORT_ID_RANGE 1024
-#define NAT_SIZE 200
-// 10 minute entry timeout
-#define ENTRY_TIMEOUT 600
+#define PORT_ID_RANGE 8192
+#define NAT_SIZE 4096
+// 5 minute entry timeout
+#define ENTRY_TIMEOUT 300
 
 typedef struct {
     uint32_t ip;

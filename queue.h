@@ -29,7 +29,7 @@ void destroyQueue(Queue* queue);
 
 // queue for nat_table stuff
 
-#define MAX_QUEUE 1024
+#define MAX_QUEUE 16384
 
 typedef struct {
     int head;
