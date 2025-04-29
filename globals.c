@@ -9,7 +9,9 @@
 
 #include <pthread.h>
 
-// TODO - define globally shared variables
+// define the in and out sockets
+int insocket;
+int outsocket;
 
 // shared variables for hash table
 uint32_t public_ip; // TODO - update with public ip of router
@@ -18,8 +20,6 @@ uint32_t subnet_mask = 0x000F;      // suffix set to last octet (/8)
 unsigned char gateway_mac[6]; 
 unsigned char external_mac[6];
 unsigned char internal_mac[6];
-int insocket = 3;
-int outsocket = 4;
 
 nat_table_t udp_table;
 nat_table_t tcp_table;
@@ -64,7 +64,7 @@ void initialize_ip_pool() {
  * Exits the program and closes the router
  */
 
- void exit_router() {
+void exit_router() {
     printf("\nCleaning up firewalls and exiting. One second...\n");
     // disable the firewall
     system("ufw disable");
@@ -72,7 +72,7 @@ void initialize_ip_pool() {
     close(insocket);
     close(outsocket);
     // exit the program
-    _exit(0);
+     exit(0);
 }
 
 struct lease_entry ip_pool[IP_POOL_SIZE];

@@ -351,8 +351,8 @@ void get_set_ip_test() {
 
 void init_firewalls() {
     system("ufw reset");
-    system("ufw default deny outgoing");
-    system("ufw default deny incoming");
+    //system("ufw default deny outgoing");
+    system("ufw default reject incoming");
     system("ufw allow proto udp from any port 68 to any port 67");
     system("ufw allow out proto udp from any port 67 to any port 68");
     system("ufw enable");

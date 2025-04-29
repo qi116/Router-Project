@@ -1,4 +1,5 @@
 #include "management_app.h"
+#include <netinet/ip.h> // For struct iphdr
 
 void print_help(void) {
     puts("Available commands:");
@@ -121,8 +122,10 @@ void ping_sock(char *host) {
     struct icmphdr icmp_hdr;
     memset(&icmp_hdr, 0, sizeof(icmp_hdr));
     icmp_hdr.type = ICMP_ECHO;
-    icmp_hdr.un.echo.id = getpid();
-    icmp_hdr.un.echo.sequence = 1;
+    icmp_hdr.un.echo.id = htons(getpid() & 0xFFFF);
+    icmp_hdr.un.echo.sequence = htons(1);
+    icmp_hdr.checksum = 0;
+    icmp_hdr.code = 0;
 
     char packet[PING_PKT_SIZE];
     memset(packet, 0, sizeof(packet));
@@ -130,9 +133,28 @@ void ping_sock(char *host) {
     icmp_hdr.checksum = checksum(packet, sizeof(packet));
     memcpy(packet, &icmp_hdr, sizeof(icmp_hdr));
 
+    // TEST for root permission
+    if (geteuid() != 0) {
+        printf("Not running as root.\n");
+    } else {
+        printf("Running as root.\n");
+    }
+ 
+    printf("UID=%d, EUID=%d\n", getuid(), geteuid());
+    printf("dest.sin_family=%d\n", addr.sin_family);
+    printf("packet length sending = %zu\n", sizeof(struct icmphdr));
+    printf("ICMP type = %d, code = %d, checksum = 0x%04x\n", icmp_hdr.type, icmp_hdr.code, icmp_hdr.checksum);
+
+
     if (sendto(sock, packet, sizeof(packet), 0,
-               (struct sockaddr*)&addr, sizeof(addr)) <= 0) {
+               (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+        if (errno == EPERM) {
+            printf("Permission error: Need root or CAP_NET_RAW to send raw packets.\n");
+        } else {
+            perror("sendto failed");
+        }
         perror("sendto");
+	close(sock);
         return;
     }
 
@@ -152,7 +174,7 @@ void ping_sock(char *host) {
     
     // Skip IP header
     struct iphdr *ip_hdr = (struct iphdr *)recv_buf;
-    int ip_hdr_len = ip_hdr->ihl * 4;  // ihl is the number of 32-bit words
+    uint32_t ip_hdr_len = ip_hdr->ihl * 4;  // ihl is the number of 32-bit words
     if (bytes_received < ip_hdr_len + sizeof(struct icmphdr)) {
         fprintf(stderr, "Packet too short\n");
         return;
