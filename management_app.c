@@ -408,7 +408,7 @@ void reset_nat() {
         return;
     }
     pthread_mutex_lock(&int_lock);
-    init_nat_table(table);  // resets the nat table.
+    init_nat_table(table, NAT_SIZE); //resets the nat table.
     pthread_mutex_unlock(&int_lock);
 }
 

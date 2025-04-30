@@ -5,9 +5,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hash.h"
+#include <string.h>
+#include <ctype.h>
 
 #include "hash.h"
 #include "queue.h"
+
+#include <pthread.h>
+#include <string.h>
 
 // define the in and out sockets
 int insocket;
@@ -15,7 +21,7 @@ int outsocket;
 
 // shared variables for hash table
 uint32_t public_ip;  // TODO - update with public ip of router
-uint32_t internal_ip;
+
 uint32_t subnet_mask = 0x000F;  // suffix set to last octet (/8)
 unsigned char gateway_mac[6];
 unsigned char external_mac[6];
@@ -45,6 +51,17 @@ void initialize_ip_index_queue() {
         exit(EXIT_FAILURE);
     }
     for (int i = 0; i < IP_POOL_SIZE; i++) {
+        struct in_addr base_ip;
+        inet_aton(IP_POOL_START, &base_ip);
+        struct in_addr new_ip;
+        new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i);
+
+        // Skip the internal IP address
+        printf("Checking IP: %s\n", inet_ntoa(new_ip));
+        if ((new_ip.s_addr) == htonl((INTERNAL_IP))) { // Compare in host byte order
+            printf("Skipping internal IP: %s\n", inet_ntoa(new_ip));
+            continue;
+        }
         enqueue(ip_index_queue, i);
     }
 }
@@ -99,7 +116,121 @@ void exit_router_err() {
     _exit(1);
 }
 
-struct lease_entry ip_pool[IP_POOL_SIZE];
+char *trim(char *str)
+{
+    /*
+    Taken from here: https://stackoverflow.com/questions/122616/how-do-i-trim-leading-trailing-whitespace-in-a-standard-way  
+    */
+    char *start = str;
+    char *end;
+
+    // Trim leading whitespace
+    while (isspace((unsigned char)*start)) start++;
+
+    // If all spaces, return an empty string
+    if (*start == 0)
+        return start;
+
+    // Trim trailing whitespace
+    end = start + strlen(start) - 1;
+    while (end > start && isspace((unsigned char)*end)) end--;
+
+    // Null-terminate the trimmed string
+    end[1] = '\0';
+
+    // Move the trimmed string to the beginning of the buffer
+    if (start != str)
+        memmove(str, start, end - start + 2);
+
+    return str;
+}
+
+
+/*
+We leave these as the default variables if there is an error parsing or no value set
+*/
+int IP_POOL_SIZE = 10;
+int LEASE_SECONDS = 86400;
+int PORT_ID_RANGE = 65535;
+int NAT_SIZE = 200;
+int ENTRY_TIMEOUT = 600;
+uint32_t INTERNAL_IP = (0x0A000001);
+struct lease_entry * ip_pool;
+
+
+void parse_config(const char *filename) {
+
+    // TODO - this currently sets the internal interface IP
+    INTERNAL_IP = htonl(0x0A000001);
+
+    FILE *file = fopen(filename, "r");
+    if (file) {
+
+        char line[512];
+        while (fgets(line, sizeof(line), file)) {
+            char *trimmed_line = trim(line);
+            if (trimmed_line[0] == '#' || trimmed_line[0] == '\0') continue;
+
+            char *equal = strchr(trimmed_line, '=');
+            if (!equal) continue;
+
+            *equal = '\0'; // Add null terminator to separate key and value
+            char *key = trimmed_line;
+            char *value = equal + 1;
+            trim(key);
+            trim(value);
+
+            if (strcmp(key, "ip_pool_size") == 0) {
+                IP_POOL_SIZE = atoi(value);
+            }
+            else if (strcmp(key, "lease_seconds") == 0) {
+                LEASE_SECONDS = atoi(value);
+            } else if (strcmp(key, "port_id_range") == 0) {
+                PORT_ID_RANGE = atoi(value);
+            } else if (strcmp(key, "nat_size") == 0) {
+                NAT_SIZE = atoi(value);
+            } else if (strcmp(key, "entry_timeout") == 0) {
+                ENTRY_TIMEOUT = atoi(value);
+            } else if (strcmp(key, "internal_ip") == 0) {
+                if (inet_pton(AF_INET, value, &INTERNAL_IP) != 1) {
+                    fprintf(stderr, "Invalid IP format, using default: %s\n", value);
+                    break;
+                }
+            } else {
+                fprintf(stderr, "Unknown config key: %s\n", key);
+            }
+        }
+        fclose(file);
+    }
+    else {
+        printf("Couldn't open config file. Using default values.\n");
+    }
+    ip_pool = malloc(sizeof(struct lease_entry) * IP_POOL_SIZE);
+    memset(ip_pool, 0, sizeof(struct lease_entry) * IP_POOL_SIZE);
+    if (ip_pool == NULL) {
+        fprintf(stderr, "Failed to allocate memory for IP pool\n");
+        exit(EXIT_FAILURE);
+    }
+
+    // Print configured globals
+    printf("Configuration Summary:\n");
+    printf("IP_POOL_SIZE: %d\n", IP_POOL_SIZE);
+    printf("LEASE_SECONDS: %d\n", LEASE_SECONDS);
+    printf("PORT_ID_RANGE: %d\n", PORT_ID_RANGE);
+    printf("NAT_SIZE: %d\n", NAT_SIZE);
+    printf("ENTRY_TIMEOUT: %d\n", ENTRY_TIMEOUT);
+
+    char internal_ip_str[INET_ADDRSTRLEN];
+    if (inet_ntop(AF_INET, &INTERNAL_IP, internal_ip_str, INET_ADDRSTRLEN)) {
+        printf("INTERNAL_IP: %s\n", internal_ip_str);
+    } else {
+        printf("INTERNAL_IP: (Invalid or not configured)\n");
+    }
+    // MAKE SURE TO KEEP IN NETWORK BYTE ORDER
+    INTERNAL_IP = ntohl(INTERNAL_IP);
+
+}
+
 
 struct packet_counter packet_data_outgoing;
 struct packet_counter packet_data_incoming;

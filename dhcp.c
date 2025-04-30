@@ -385,11 +385,7 @@ void *handle_dhcp_server() {
     }
 
 
-    memset(ip_pool, 0, sizeof(ip_pool));  // Zero before initializing
-
-    fflush(stdout);
     init_map(&mac_to_ip_map); // Initialize the hashmap
-    initialize_ip_pool();
     
     while (1) {
         fflush(stdout);

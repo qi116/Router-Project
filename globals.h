@@ -19,7 +19,7 @@ extern int outsocket;
 
 // TODO - include all possible globally shared variables
 extern uint32_t public_ip;                          // public ip address of the router
-extern uint32_t internal_ip;
+extern uint32_t INTERNAL_IP;
 extern uint32_t subnet_mask;
 extern unsigned char gateway_mac[];                 // default gateway mac address; 
 extern unsigned char external_mac[];
@@ -36,9 +36,16 @@ extern pthread_mutex_t ext_lock;
 extern pthread_mutex_t int_lock;
 extern pthread_rwlock_t nat_lock;
 
-#define IP_POOL_SIZE 10 //can increase this later
 #define IP_POOL_START "10.0.0.1" //first address. then add 1 till done
-#define LEASE_SECONDS 10 //86400
+
+
+extern int IP_POOL_SIZE;
+extern int LEASE_SECONDS;
+
+// NAT related content 
+extern int PORT_ID_RANGE;
+extern int NAT_SIZE;
+extern int ENTRY_TIMEOUT; // 10 minute entry timeout
 
 
 // extern int next_available_ip;
@@ -65,8 +72,12 @@ struct packet_counter {
 extern struct packet_counter packet_data_outgoing;
 extern struct packet_counter packet_data_incoming;
 
-extern struct lease_entry ip_pool[IP_POOL_SIZE];
+extern struct lease_entry *ip_pool;
 extern void initialize_ip_pool();
 void exit_router();
 void exit_router_err();
+
+void parse_config(const char *filename);
+
+
 #endif
