@@ -83,7 +83,7 @@ void init_nat_table(nat_table_t *nat_table) {
  *
  * Returns index in table when added, -1 if table is full
  */
-int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external) {
+int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external, bool port_forwarding) {
     int table_idx;
     uint16_t nat_port_id;
     char int_key[30];
@@ -97,7 +97,7 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_p
         // call remove_entry() on entries that are timed out (should also put the no longer utilized idx and ports back into queue)
         cur_time = time(NULL);
         for (int i = 0; i < NAT_SIZE; i++) {
-            if (cur_time - nat_table->table[i].last_used >= ENTRY_TIMEOUT) {
+            if (cur_time - nat_table->table[i].last_used >= ENTRY_TIMEOUT && !nat_table->table[i].port_forwarding) {
                 remove_entry(nat_table, i);
             }
         }
@@ -131,6 +131,89 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_p
     entry->external = external;
     entry->nat = nat;
     entry->tcp_state = NONE;  // set to NONE for UDP and ICMP too, but value is ignored
+    entry->port_forwarding = port_forwarding;
+
+    // increment counters
+    nat_table->active_entries++;
+    nat_table->total_entries++;
+
+    // add table_idx to lookup maps
+    ip_port_id_to_key(int_key, internal);
+    ip_port_id_to_key(nat_key, nat);
+    map_insert(&nat_table->int_lookup, int_key, table_idx);
+    map_insert(&nat_table->nat_lookup, nat_key, table_idx);
+
+    // return corresponding value
+    return table_idx;
+}
+
+/**
+ * Adds specific entry in NAT table for port forwarding
+ * 
+ * Returns index of entry in the table, else it returns -1
+ */
+int add_entry_pf(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external, uint16_t port_requested) {
+    int table_idx;
+    uint16_t nat_port_id;
+    char int_key[30];
+    char nat_key[30];
+    nat_entry_t *entry;
+    ip_port_id_t nat;
+    time_t cur_time;
+
+    // check if table is full, if so, attempt to remove stale entries
+    if (nat_table->total_entries == NAT_SIZE) {
+        // call remove_entry() on entries that are timed out (should also put the no longer utilized idx and ports back into queue)
+        cur_time = time(NULL);
+        for (int i = 0; i < NAT_SIZE; i++) {
+            if (cur_time - nat_table->table[i].last_used >= ENTRY_TIMEOUT && !nat_table->table[i].port_forwarding) {
+                remove_entry(nat_table, i);
+            }
+        }
+
+        // then, rectify counts
+        nat_table->total_entries = nat_table->active_entries;
+    }
+
+    // table still full of active entries
+    if (nat_table->total_entries == NAT_SIZE) {
+        // can't replace, so just error
+        return -1;
+    }
+
+    // find next available spot in table and next available NAT port
+    assert(nat_table->next_table_idx.size > 0);
+    assert(nat_table->next_nat_port_id.size > 0);
+    table_idx = (int)queue_pop(&nat_table->next_table_idx);
+    // nat_port_id = queue_pop(&nat_table->next_nat_port_id);
+    // removes a specific port number for use
+    while (1) {
+        if (!queue_remove(&nat_table->next_nat_port_id, port_requested)) {
+            // request the user to give a new port number
+            printf("Port number unavailable or used. Please provide another number at least 49152\n");
+            printf("Port to request: ");
+            scanf("%hu", &port_requested);
+        }
+        else {
+            nat_port_id = port_requested;
+            break;
+        }
+    }
+
+    // create NAT entry struct
+    nat.ip = public_ip;
+    nat.port_id = (uint16_t)nat_port_id;
+
+    // populate entry in nat_table
+    entry = &nat_table->table[table_idx];
+    entry->active = true;
+    entry->last_used = time(NULL);
+    entry->proto = proto;
+    entry->internal = internal;
+    entry->external = external;
+    entry->nat = nat;
+    entry->tcp_state = NONE;  // set to NONE for UDP and ICMP too, but value is ignored
+    entry->port_forwarding = true;
 
     // increment counters
     nat_table->active_entries++;
@@ -240,7 +323,7 @@ ip_port_id_t outgoing_translation(nat_table_t *nat_table, uint8_t proto, ip_port
         if (proto == IPPROTO_ICMP) {
             external.port_id = queue_show(&(nat_table->next_nat_port_id));
         }
-        if ((table_idx = add_entry(nat_table, proto, internal, external)) == -1) {
+        if ((table_idx = add_entry(nat_table, proto, internal, external, false)) == -1) {
             // if can't add (table full), return error
             return error_ip_port_id();
         }
@@ -292,7 +375,7 @@ ip_port_id_t incoming_translation(nat_table_t *nat_table, uint8_t proto, ip_port
     table_idx = map_search(&nat_table->nat_lookup, nat_key);
 
     // reject entry if not found in table or external ip_port_id's don't match or timed out
-    if (table_idx == -1 || !ip_port_id_equal(nat_table->table[table_idx].external, external)) {
+    if (table_idx == -1 || (!ip_port_id_equal(nat_table->table[table_idx].external, external) && !nat_table->table[table_idx].port_forwarding)) {
         // if invalid translation, return error
         return error_ip_port_id();
     } else if (cur_time - nat_table->table[table_idx].last_used >= ENTRY_TIMEOUT) {

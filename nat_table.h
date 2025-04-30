@@ -28,6 +28,7 @@ typedef struct {
 
 typedef struct {
     bool active;
+    bool port_forwarding;
     time_t last_used;
     uint8_t proto;
     ip_port_id_t internal;
@@ -55,7 +56,8 @@ bool ip_port_id_equal(ip_port_id_t, ip_port_id_t);
 ip_port_id_t error_ip_port_id();
 void init_nat_table(nat_table_t *);
 void dump_nat_table(nat_table_t *);
-int add_entry(nat_table_t *, uint8_t, ip_port_id_t, ip_port_id_t);
+int add_entry(nat_table_t *, uint8_t, ip_port_id_t, ip_port_id_t, bool);
+int add_entry_pf(nat_table_t *, uint8_t, ip_port_id_t, ip_port_id_t, uint16_t);
 int remove_entry(nat_table_t *, int);
 ip_port_id_t outgoing_translation(nat_table_t *, uint8_t, ip_port_id_t, ip_port_id_t, bool, bool);
 ip_port_id_t incoming_translation(nat_table_t *, uint8_t, ip_port_id_t, ip_port_id_t, bool, bool);
