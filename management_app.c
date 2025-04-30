@@ -1,5 +1,6 @@
 #include "management_app.h"
-#include <netinet/ip.h> // For struct iphdr
+
+#include <netinet/ip.h>  // For struct iphdr
 #include <termios.h>
 
 void print_help(void) {
@@ -23,7 +24,7 @@ void print_stats(void) {
 
     printf("Showing Router statistics for a few seconds:\n");
 
-    for (int i=0; i < 5; i++) {
+    for (int i = 0; i < 5; i++) {
         if (time(NULL) - packet_data_incoming.start_window_time >= DATA_WINDOW_SIZE) {
             packet_data_incoming.previous_rate = packet_data_incoming.byte_count / DATA_WINDOW_SIZE;
             packet_data_incoming.start_window_time = time(NULL);
@@ -55,7 +56,6 @@ void print_stats(void) {
     }
 }
 
-
 void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
     printf("| No. | MAC Address       | IP Address     | Lease Expiry                |\n");
@@ -85,9 +85,9 @@ Indexing:
 void print_nat_table(nat_table_t *nat_table) {
     time_t cur_time = time(NULL);
 
-    printf("-------------------------------------------------------------------------------------------------------------------------------\n");
-    printf("| Protocol | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | NAT Port | Last used |\n");
-    printf("-------------------------------------------------------------------------------------------------------------------------------\n");
+    printf("---------------------------------------------------------------------------------------------------------------------------------------\n");
+    printf("| Index | Protocol | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | NAT Port | Last used |\n");
+    printf("---------------------------------------------------------------------------------------------------------------------------------------\n");
 
     pthread_mutex_lock(&int_lock);
     for (int i = 0; i < NAT_SIZE; i++) {
@@ -128,8 +128,8 @@ void print_nat_table(nat_table_t *nat_table) {
             time_info = localtime(&entry.last_used);
             strftime(time_str, 9, "%T", time_info);
 
-            printf("| %8s | %19s | %21d | %19s | %21d | %8d | %9s |\n",
-                   proto_name, int_ip_str, entry.internal.port_id, ext_ip_str, entry.external.port_id, entry.nat.port_id, time_str);
+            printf("| %5d | %8s | %19s | %21d | %19s | %21d | %8d | %9s |\n",
+                   i, proto_name, int_ip_str, entry.internal.port_id, ext_ip_str, entry.external.port_id, entry.nat.port_id, time_str);
         }
     }
     pthread_mutex_unlock(&int_lock);
@@ -206,22 +206,21 @@ void ping_sock(char *host) {
     } else {
         printf("Running as root.\n");
     }
- 
+
     printf("UID=%d, EUID=%d\n", getuid(), geteuid());
     printf("dest.sin_family=%d\n", addr.sin_family);
     printf("packet length sending = %zu\n", sizeof(struct icmphdr));
     printf("ICMP type = %d, code = %d, checksum = 0x%04x\n", icmp_hdr.type, icmp_hdr.code, icmp_hdr.checksum);
 
-
     if (sendto(sock, packet, sizeof(packet), 0,
-               (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+               (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         if (errno == EPERM) {
             printf("Permission error: Need root or CAP_NET_RAW to send raw packets.\n");
         } else {
             perror("sendto failed");
         }
         perror("sendto");
-	close(sock);
+        close(sock);
         return;
     }
 
@@ -267,24 +266,21 @@ void print_nat() {
     puts("  3 - ICMP");
     printf("NAT Table number: ");
     fgets(q, sizeof(q), stdin);
-    nat_table_t table = udp_table;
-    if(q[0] == '1') {
+    nat_table_t *table;
+    if (q[0] == '1') {
         printf("UDP NAT Table: \n");
-        table = udp_table;
-    }
-    else if(q[0] == '2') {
+        table = &udp_table;
+    } else if (q[0] == '2') {
         printf("TCP NAT Table: \n");
-        table = tcp_table;
-    }
-    else if(q[0] == '3') {
+        table = &tcp_table;
+    } else if (q[0] == '3') {
         printf("ICMP NAT Table: \n");
-        table = icmp_table;
-    }
-    else {
+        table = &icmp_table;
+    } else {
         printf("Invalid table number\n");
         return;
     }
-    print_nat_table(&table);
+    print_nat_table(table);
 }
 
 void delete_element() {
@@ -297,33 +293,29 @@ void delete_element() {
     printf("NAT Table number: ");
     fgets(q, sizeof(q), stdin);
 
-    nat_table_t *table = &udp_table;
-    if(q[0] == '1') {
+    nat_table_t *table;
+    if (q[0] == '1') {
         printf("UDP NAT Table \n");
         table = &udp_table;
-    }
-    else if(q[0] == '2') {
+    } else if (q[0] == '2') {
         printf("TCP NAT Table \n");
         table = &tcp_table;
-    }
-    else if(q[0] == '3') {
+    } else if (q[0] == '3') {
         printf("ICMP NAT Table \n");
         table = &icmp_table;
-    }
-    else {
+    } else {
         printf("Invalid table number\n");
         return;
     }
 
     // Get index
     printf("Index to remove: ");
-    char ind[5]; 
+    char ind[5];
     fgets(ind, sizeof(ind), stdin);
     ind[strcspn(ind, "\n")] = 0;
 
     int ind_num;
     char *endptr;
-
 
     ind_num = strtol(ind, &endptr, 10);
     // Check if conversion was valid
@@ -335,9 +327,8 @@ void delete_element() {
     int out = remove_entry(table, ind_num);
     if (out == -1) {
         printf("Entry does not exist\n");
-       
-    }
-    else {
+
+    } else {
         printf("Successfully removed element at index: %d\n", ind_num);
     }
 }
@@ -352,25 +343,22 @@ void reset_nat() {
     printf("NAT Table number: ");
     fgets(q, sizeof(q), stdin);
 
-    nat_table_t *table = &udp_table;
-    if(q[0] == '1') {
+    nat_table_t *table;
+    if (q[0] == '1') {
         printf("UDP NAT Table \n");
         table = &udp_table;
-    }
-    else if(q[0] == '2') {
+    } else if (q[0] == '2') {
         printf("TCP NAT Table \n");
         table = &tcp_table;
-    }
-    else if(q[0] == '3') {
+    } else if (q[0] == '3') {
         printf("ICMP NAT Table \n");
         table = &icmp_table;
-    }
-    else {
+    } else {
         printf("Invalid table number\n");
         return;
     }
     pthread_mutex_lock(&int_lock);
-    init_nat_table(table); //resets the nat table.
+    init_nat_table(table);  // resets the nat table.
     pthread_mutex_unlock(&int_lock);
 }
 
@@ -382,44 +370,41 @@ void *management_cli(void *) {
     while (1) {
         printf("> ");
         if (!fgets(q, sizeof(q), stdin)) break;  // Handle EOF (Ctrl+D)
-        
+
         q[strcspn(q, "\n")] = 0;
         for (int i = 0; q[i]; i++) {
             q[i] = tolower(q[i]);
         }
         if (q[0] == '\0') {
             continue;
-        }
-        else if (q[0] == '1') {
+        } else if (q[0] == '1') {
             print_dhcp_table();
-        }
-        else if (q[0] == '2') {
+        } else if (q[0] == '2') {
             printf("Enter an IP or Host to ping: \n");
             fgets(q, sizeof(q), stdin);
             size_t ln = strlen(q) - 1;
-            if (*q && q[ln] == '\n') //remove new line at the end 
+            if (*q && q[ln] == '\n')  // remove new line at the end
                 q[ln] = '\0';
-            
+
             ping_sock(q);
             // Only allowing hard coded IP for google because otherwise code injection is possible.
             // ping("8.8.8.8");
-        }
-        else if (q[0] == '3') {
+        } else if (q[0] == '3') {
             print_nat();
-        }
-        else if (q[0] == '4') {
+        } else if (q[0] == '4') {
             delete_element();
-        }
-        else if (q[0] == '5') {
+        } else if (q[0] == '5') {
             reset_nat();
-        }
-        else if (q[0] == '6') {
+        } else if (q[0] == '6') {
             print_stats();
-        }
-        else if (strstr(q, "help")) { print_help(); }
-        else
-        if (strstr(q, "exit")) { puts("Goodbye"); exit_router(); break; }
-        else puts("I don't understand. Type 'help'");
+        } else if (strstr(q, "help")) {
+            print_help();
+        } else if (strstr(q, "exit")) {
+            puts("Goodbye");
+            exit_router();
+            break;
+        } else
+            puts("I don't understand. Type 'help'");
     }
 
     return NULL;
