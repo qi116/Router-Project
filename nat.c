@@ -36,7 +36,8 @@ void ip_to_mac(unsigned char *mac, uint32_t ip) {
                          &mac[1], &mac[2], &mac[3], &mac[4], &mac[5]);
     if (matched != 6) {
         printf("matched: %d\n", matched);
-        perror("ip_to_mac: sscanf error");
+        printf("ip_to_mac: stale lease from host error. Exiting router.\n");
+        printf("Please clean up leases on host or wait for lease to expire.\n");
         _exit(1);
     }
 }
