@@ -9,7 +9,9 @@
 #include "hash.h"
 #include "queue.h"
 
-// TODO - define globally shared variables
+// define the in and out sockets
+int insocket;
+int outsocket;
 
 // shared variables for hash table
 uint32_t public_ip;  // TODO - update with public ip of router
@@ -18,8 +20,6 @@ uint32_t subnet_mask = 0x000F;  // suffix set to last octet (/8)
 unsigned char gateway_mac[6];
 unsigned char external_mac[6];
 unsigned char internal_mac[6];
-int insocket = 3;
-int outsocket = 4;
 
 nat_table_t udp_table;
 nat_table_t tcp_table;
@@ -75,4 +75,23 @@ void exit_router() {
     _exit(0);
 }
 
+/**
+* Also exits the router, but gives error message.
+*/
+
+void exit_router_err() {
+    printf("\nExiting router unexpectedly.\n");
+    printf("\nCleaning up firewalls and exiting. One second...\n");
+    // disable the firewall
+    system("ufw disable");
+    // free the socket descriptors
+    close(insocket);
+    close(outsocket);
+    // exit the program
+    _exit(1);
+}
+
 struct lease_entry ip_pool[IP_POOL_SIZE];
+
+struct packet_counter packet_data_outgoing;
+struct packet_counter packet_data_incoming;

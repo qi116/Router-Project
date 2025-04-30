@@ -12,6 +12,8 @@
 #define EXT_INTERFACE "enp0s8"
 #define INT_INTERFACE "enp0s9"
 
+#define DATA_WINDOW_SIZE 1 // 1 second window size for data rate calculation
+
 extern int insocket;
 extern int outsocket;
 
@@ -50,7 +52,21 @@ struct lease_entry {
     time_t current_time;
 };
 
+struct packet_counter {
+    uint32_t packet_count;
+    uint32_t byte_count;
+    uint64_t total_packets;
+    uint64_t total_bytes;
+    uint32_t previous_rate;
+    uint32_t start_window_time;
+    pthread_mutex_t lock; // Mutex lock for thread-safe access
+};
+
+extern struct packet_counter packet_data_outgoing;
+extern struct packet_counter packet_data_incoming;
+
 extern struct lease_entry ip_pool[IP_POOL_SIZE];
 extern void initialize_ip_pool();
 void exit_router();
+void exit_router_err();
 #endif

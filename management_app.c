@@ -1,4 +1,6 @@
 #include "management_app.h"
+#include <netinet/ip.h> // For struct iphdr
+#include <termios.h>
 
 void print_help(void) {
     puts("Available commands:");
@@ -7,10 +9,52 @@ void print_help(void) {
     puts("  2 - Ping");
     puts("  3 - Show NAT table");
     puts("  4 - Remove element from NAT table");
+    puts("  5 - Reset NAT table");
+    puts("  6 - Show router statistics");
     puts("  exit - Exit the router");
 
     // Add more commands as needed
 }
+
+void print_stats(void) {
+    /* Nice demo on how to exit loop using key press
+    https://stackoverflow.com/questions/9506198/how-to-exit-a-while-loop-with-a-keystroke-in-c
+    */
+
+    printf("Showing Router statistics for a few seconds:\n");
+
+    for (int i=0; i < 5; i++) {
+        if (time(NULL) - packet_data_incoming.start_window_time >= DATA_WINDOW_SIZE) {
+            packet_data_incoming.previous_rate = packet_data_incoming.byte_count / DATA_WINDOW_SIZE;
+            packet_data_incoming.start_window_time = time(NULL);
+            packet_data_incoming.total_bytes += packet_data_incoming.byte_count;
+            packet_data_incoming.total_packets += packet_data_incoming.packet_count;
+            packet_data_incoming.byte_count = 0;
+            packet_data_incoming.packet_count = 0;
+        }
+
+        if (time(NULL) - packet_data_outgoing.start_window_time >= DATA_WINDOW_SIZE) {
+            packet_data_outgoing.previous_rate = packet_data_outgoing.byte_count / DATA_WINDOW_SIZE;
+            packet_data_outgoing.start_window_time = time(NULL);
+            packet_data_outgoing.total_bytes += packet_data_outgoing.byte_count;
+            packet_data_outgoing.total_packets += packet_data_outgoing.packet_count;
+            packet_data_outgoing.byte_count = 0;
+            packet_data_outgoing.packet_count = 0;
+        }
+
+        printf("\nRouter incoming data rate: %d bytes/s \n", packet_data_incoming.previous_rate);
+        printf("Router outgoing data rate: %d bytes/s \n", packet_data_outgoing.previous_rate);
+        printf("Total incoming data: %lu bytes \n", (unsigned long)packet_data_incoming.total_bytes);
+        printf("Total outgoing data: %lu bytes \n", (unsigned long)packet_data_outgoing.total_bytes);
+        printf("Total incoming packets: %lu \n", (unsigned long)packet_data_incoming.total_packets);
+        printf("Total outgoing packets: %lu \n\n", (unsigned long)packet_data_outgoing.total_packets);
+
+        printf("Press any key to exit or wait to refresh stats...\n");
+
+        sleep(1);  // Wait 1 second
+    }
+}
+
 
 void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
@@ -145,8 +189,10 @@ void ping_sock(char *host) {
     struct icmphdr icmp_hdr;
     memset(&icmp_hdr, 0, sizeof(icmp_hdr));
     icmp_hdr.type = ICMP_ECHO;
-    icmp_hdr.un.echo.id = getpid();
-    icmp_hdr.un.echo.sequence = 1;
+    icmp_hdr.un.echo.id = htons(getpid() & 0xFFFF);
+    icmp_hdr.un.echo.sequence = htons(1);
+    icmp_hdr.checksum = 0;
+    icmp_hdr.code = 0;
 
     char packet[PING_PKT_SIZE];
     memset(packet, 0, sizeof(packet));
@@ -154,9 +200,28 @@ void ping_sock(char *host) {
     icmp_hdr.checksum = checksum(packet, sizeof(packet));
     memcpy(packet, &icmp_hdr, sizeof(icmp_hdr));
 
+    // TEST for root permission
+    if (geteuid() != 0) {
+        printf("Not running as root.\n");
+    } else {
+        printf("Running as root.\n");
+    }
+ 
+    printf("UID=%d, EUID=%d\n", getuid(), geteuid());
+    printf("dest.sin_family=%d\n", addr.sin_family);
+    printf("packet length sending = %zu\n", sizeof(struct icmphdr));
+    printf("ICMP type = %d, code = %d, checksum = 0x%04x\n", icmp_hdr.type, icmp_hdr.code, icmp_hdr.checksum);
+
+
     if (sendto(sock, packet, sizeof(packet), 0,
-               (struct sockaddr *)&addr, sizeof(addr)) <= 0) {
+               (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+        if (errno == EPERM) {
+            printf("Permission error: Need root or CAP_NET_RAW to send raw packets.\n");
+        } else {
+            perror("sendto failed");
+        }
         perror("sendto");
+	close(sock);
         return;
     }
 
@@ -176,7 +241,7 @@ void ping_sock(char *host) {
 
     // Skip IP header
     struct iphdr *ip_hdr = (struct iphdr *)recv_buf;
-    int ip_hdr_len = ip_hdr->ihl * 4;  // ihl is the number of 32-bit words
+    uint32_t ip_hdr_len = ip_hdr->ihl * 4;  // ihl is the number of 32-bit words
     if (bytes_received < ip_hdr_len + sizeof(struct icmphdr)) {
         fprintf(stderr, "Packet too short\n");
         return;
@@ -194,6 +259,121 @@ void ping_sock(char *host) {
     close(sock);
 }
 
+void print_nat() {
+    char q[128];
+    printf("Print NAT Table \n");
+    puts("  1 - UDP");
+    puts("  2 - TCP");
+    puts("  3 - ICMP");
+    printf("NAT Table number: ");
+    fgets(q, sizeof(q), stdin);
+    nat_table_t table = udp_table;
+    if(q[0] == '1') {
+        printf("UDP NAT Table: \n");
+        table = udp_table;
+    }
+    else if(q[0] == '2') {
+        printf("TCP NAT Table: \n");
+        table = tcp_table;
+    }
+    else if(q[0] == '3') {
+        printf("ICMP NAT Table: \n");
+        table = icmp_table;
+    }
+    else {
+        printf("Invalid table number\n");
+        return;
+    }
+    print_nat_table(&table);
+}
+
+void delete_element() {
+    // Get table
+    char q[128];
+    printf("Pick a NAT table to delete from\n");
+    puts("  1 - UDP");
+    puts("  2 - TCP");
+    puts("  3 - ICMP");
+    printf("NAT Table number: ");
+    fgets(q, sizeof(q), stdin);
+
+    nat_table_t *table = &udp_table;
+    if(q[0] == '1') {
+        printf("UDP NAT Table \n");
+        table = &udp_table;
+    }
+    else if(q[0] == '2') {
+        printf("TCP NAT Table \n");
+        table = &tcp_table;
+    }
+    else if(q[0] == '3') {
+        printf("ICMP NAT Table \n");
+        table = &icmp_table;
+    }
+    else {
+        printf("Invalid table number\n");
+        return;
+    }
+
+    // Get index
+    printf("Index to remove: ");
+    char ind[5]; 
+    fgets(ind, sizeof(ind), stdin);
+    ind[strcspn(ind, "\n")] = 0;
+
+    int ind_num;
+    char *endptr;
+
+
+    ind_num = strtol(ind, &endptr, 10);
+    // Check if conversion was valid
+    if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
+        printf("Invalid index!!\n");
+        return;
+    }
+    printf("Table size: %d\n", table->active_entries);
+    int out = remove_entry(table, ind_num);
+    if (out == -1) {
+        printf("Entry does not exist\n");
+       
+    }
+    else {
+        printf("Successfully removed element at index: %d\n", ind_num);
+    }
+}
+
+void reset_nat() {
+    // Get table
+    char q[128];
+    printf("Pick a NAT table to reset\n");
+    puts("  1 - UDP");
+    puts("  2 - TCP");
+    puts("  3 - ICMP");
+    printf("NAT Table number: ");
+    fgets(q, sizeof(q), stdin);
+
+    nat_table_t *table = &udp_table;
+    if(q[0] == '1') {
+        printf("UDP NAT Table \n");
+        table = &udp_table;
+    }
+    else if(q[0] == '2') {
+        printf("TCP NAT Table \n");
+        table = &tcp_table;
+    }
+    else if(q[0] == '3') {
+        printf("ICMP NAT Table \n");
+        table = &icmp_table;
+    }
+    else {
+        printf("Invalid table number\n");
+        return;
+    }
+    pthread_mutex_lock(&int_lock);
+    init_nat_table(table); //resets the nat table.
+    pthread_mutex_unlock(&int_lock);
+}
+
 void *management_cli(void *) {
     char q[128];
     puts("Management application - Type 'exit' to exit");
@@ -202,105 +382,44 @@ void *management_cli(void *) {
     while (1) {
         printf("> ");
         if (!fgets(q, sizeof(q), stdin)) break;  // Handle EOF (Ctrl+D)
-
+        
         q[strcspn(q, "\n")] = 0;
         for (int i = 0; q[i]; i++) {
             q[i] = tolower(q[i]);
         }
         if (q[0] == '\0') {
             continue;
-        } else if (q[0] == '1') {
+        }
+        else if (q[0] == '1') {
             print_dhcp_table();
-        } else if (q[0] == '2') {
+        }
+        else if (q[0] == '2') {
             printf("Enter an IP or Host to ping: \n");
             fgets(q, sizeof(q), stdin);
             size_t ln = strlen(q) - 1;
-            if (*q && q[ln] == '\n')  // remove new line at the end
+            if (*q && q[ln] == '\n') //remove new line at the end 
                 q[ln] = '\0';
-
+            
             ping_sock(q);
             // Only allowing hard coded IP for google because otherwise code injection is possible.
             // ping("8.8.8.8");
-        } else if (q[0] == '3') {
-            printf("Print NAT Table \n");
-            puts("  1 - UDP");
-            puts("  2 - TCP");
-            puts("  3 - ICMP");
-            printf("NAT Table number: ");
-            fgets(q, sizeof(q), stdin);
-            nat_table_t table = udp_table;
-            if (q[0] == '1') {
-                printf("UDP NAT Table: \n");
-                table = udp_table;
-            } else if (q[0] == '2') {
-                printf("TCP NAT Table: \n");
-                table = tcp_table;
-            } else if (q[0] == '3') {
-                printf("ICMP NAT Table: \n");
-                table = icmp_table;
-            } else {
-                printf("Invalid table number\n");
-                continue;
-            }
-            print_nat_table(&table);
-        } else if (q[0] == '4') {
-            // Get table
-            printf("Pick a NAT table to delete from\n");
-            puts("  1 - UDP");
-            puts("  2 - TCP");
-            puts("  3 - ICMP");
-            printf("NAT Table number: ");
-            fgets(q, sizeof(q), stdin);
-
-            nat_table_t *table = &udp_table;
-            if (q[0] == '1') {
-                printf("UDP NAT Table \n");
-                table = &udp_table;
-            } else if (q[0] == '2') {
-                printf("TCP NAT Table \n");
-                table = &tcp_table;
-            } else if (q[0] == '3') {
-                printf("ICMP NAT Table \n");
-                table = &icmp_table;
-            } else {
-                printf("Invalid table number\n");
-                continue;
-            }
-
-            // Get index
-            printf("Index to remove: ");
-            char ind[5];
-            fgets(ind, sizeof(ind), stdin);
-            ind[strcspn(ind, "\n")] = 0;
-
-            int ind_num;
-            char *endptr;
-
-            ind_num = strtol(ind, &endptr, 10);
-            // Check if conversion was valid
-            if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
-                printf("Invalid index!!\n");
-                continue;
-            }
-            printf("Table size: %d\n", table->active_entries);
-            int out = remove_entry(table, ind_num);
-            if (out == -1) {
-                printf("Entry does not exist\n");
-
-            } else {
-                printf("Successfully removed element at index: %d\n", ind_num);
-            }
-
         }
-
-        else if (strstr(q, "help")) {
-            print_help();
-        } else if (strstr(q, "exit")) {
-            puts("Goodbye");
-            exit_router();
-            break;
-        } else
-            puts("I don't understand. Type 'help'");
+        else if (q[0] == '3') {
+            print_nat();
+        }
+        else if (q[0] == '4') {
+            delete_element();
+        }
+        else if (q[0] == '5') {
+            reset_nat();
+        }
+        else if (q[0] == '6') {
+            print_stats();
+        }
+        else if (strstr(q, "help")) { print_help(); }
+        else
+        if (strstr(q, "exit")) { puts("Goodbye"); exit_router(); break; }
+        else puts("I don't understand. Type 'help'");
     }
 
     return NULL;

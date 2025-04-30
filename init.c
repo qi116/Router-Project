@@ -40,7 +40,7 @@ int init_raw_socket(bool internal) {
 	rawsock = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
 	if (rawsock < 0) {
 		printf("Cannot open a socket\n");
-		exit(1);
+		exit_router_err();
 	}
 	/* Bind the socket */
     // struct sockaddr saddr; // commong socket getting incoming messages 
@@ -58,7 +58,7 @@ int init_raw_socket(bool internal) {
     // obtain flags of the interface
     if (ioctl(rawsock, SIOCGIFFLAGS, &myreq) == -1) {
         perror("ioctl-get");
-        exit(1);
+        exit_router_err();
     }
     // set promiscuous mode
     myreq.ifr_flags |= IFF_PROMISC;
@@ -68,7 +68,7 @@ int init_raw_socket(bool internal) {
     // apply the flags to the interface
     if (ioctl(rawsock, SIOCSIFFLAGS, &myreq) == -1) {
         perror("ioctl-set");
-        exit(1);
+        exit_router_err();
     }
 
     struct sockaddr_ll sll;
@@ -79,7 +79,7 @@ int init_raw_socket(bool internal) {
 
     if (bind(rawsock, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
         perror("bind");
-        exit(1);
+        exit_router_err();
     }
 
     return rawsock;
@@ -360,11 +360,11 @@ void init_firewalls() {
 void init_socket_locks() {
     if (pthread_mutex_init(&ext_lock, NULL) != 0) {
         perror("mutex");
-        exit(1);
+        exit_router_err();
     }
 
     if (pthread_mutex_init(&int_lock, NULL) != 0) { 
         perror("mutex");
-        exit(1);
+        exit_router_err();
     } 
 }
