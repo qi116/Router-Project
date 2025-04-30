@@ -89,28 +89,28 @@ int main() {
     printf("DHCP server \n");
     if (pthread_create(&dhcp_server, NULL, handle_dhcp_server, NULL) != 0) { // Create thread 1
         printf("Error creating thread 1\n");
-        exit(1);
+        exit_router_err();
     }
     // Add dhcp server function
     printf("Nat incoming server \n");
     // Add nat incoming server function that takes saddr
     if (pthread_create(&nat_incoming_thread, NULL, incoming_nat, (void*)&incoming_args) != 0) { // Create thread 1
         printf("Error creating thread 1\n");
-        exit(1);
+        exit_router_err();
     }
     
     printf("Nat outgoing server \n");
     // Add nat outgoing server function 
     if (pthread_create(&nat_outgoing_thread, NULL, outgoing_nat, (void*)&outgoing_args) != 0) { // Create thread 1
         printf("Error creating thread 1\n");
-        exit(1);
+        exit_router_err();
     }
 
     printf("Management application \n");
     // Add management application function
     if (pthread_create(&management_app, NULL, management_cli, NULL) != 0) { // Create thread 1
         printf("Error creating thread management app\n");
-        exit(1);
+        exit_router_err();
     }
     pthread_join(dhcp_server, NULL);
     pthread_join(nat_incoming_thread, NULL);

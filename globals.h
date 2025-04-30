@@ -54,4 +54,5 @@ struct lease_entry {
 extern struct lease_entry ip_pool[IP_POOL_SIZE];
 extern void initialize_ip_pool();
 void exit_router();
+void exit_router_err();
 #endif

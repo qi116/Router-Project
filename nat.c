@@ -36,8 +36,9 @@ void ip_to_mac(unsigned char *mac, uint32_t ip) {
                          &mac[1], &mac[2], &mac[3], &mac[4], &mac[5]);
     if (matched != 6) {
         printf("matched: %d\n", matched);
-        perror("ip_to_mac: sscanf error");
-        exit(1);
+        printf("ip_to_mac: stale lease from host error. Exiting router.\n");
+        printf("Please clean up leases on host or wait for lease to expire.\n");
+        exit_router_err();
     }
 }
 
@@ -112,7 +113,7 @@ void send_packet(int socket, char *if_name, char *buff, int data_len, unsigned c
     if (sendto(socket, buff, data_len, 0, (struct sockaddr *)&sll, sizeof(sll)) == -1) {
         perror("sendto");
         printf("interface name: %s\n", if_name);
-        exit(1);
+        exit_router_err();
     }
 }
 
@@ -150,7 +151,7 @@ void *incoming_nat(void *args) {
 
         if (len < 0) {
             perror("recvfrom error");
-            exit(1);
+            exit_router_err();
         }
 
         // displays the initial pakcet
@@ -324,7 +325,7 @@ void *outgoing_nat(void *args) {
 
         if (len < 0) {
             perror("recvfrom error");
-            exit(1);
+            exit_router_err();
         }
 
         //  display the packet
@@ -585,7 +586,7 @@ void display_packet(char *buff) {
             break;
         default:
             perror("Unknown network type");
-            exit(1);
+            exit_router_err();
     }
 }
 

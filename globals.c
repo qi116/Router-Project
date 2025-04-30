@@ -72,7 +72,23 @@ void exit_router() {
     close(insocket);
     close(outsocket);
     // exit the program
-     exit(0);
+    _exit(0);
+}
+
+/**
+* Also exits the router, but gives error message.
+*/
+
+void exit_router_err() {
+    printf("\nExiting router unexpectedly.\n");
+    printf("\nCleaning up firewalls and exiting. One second...\n");
+    // disable the firewall
+    system("ufw disable");
+    // free the socket descriptors
+    close(insocket);
+    close(outsocket);
+    // exit the program
+    _exit(1);
 }
 
 struct lease_entry ip_pool[IP_POOL_SIZE];
