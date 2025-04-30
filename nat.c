@@ -145,6 +145,8 @@ void *incoming_nat(void *args) {
     int saddr_len = sizeof(saddr);
     memset(buff, 0, ETH_FRAME_LEN);
     memset(&packet_data_incoming, 0, sizeof(packet_data_incoming));
+    pthread_mutex_init(&(packet_data_incoming.lock), NULL);
+
 
     // repeatedly reads next packet from the internet
     while (true) {
@@ -160,6 +162,7 @@ void *incoming_nat(void *args) {
 
         struct ethhdr *eth = (struct ethhdr *)(buff);
 
+        // pthread_mutex_lock(&(packet_data_incoming.lock));
         packet_data_incoming.packet_count++;
         packet_data_incoming.byte_count += len;
 
@@ -171,6 +174,7 @@ void *incoming_nat(void *args) {
             packet_data_incoming.byte_count = 0;
             packet_data_incoming.packet_count = 0;
         }
+        // pthread_mutex_unlock(&(packet_data_incoming.lock));
 
         // sanity check ethernet MAC address (maybe)
 
@@ -332,24 +336,26 @@ void *outgoing_nat(void *args) {
     socklen_t saddr_len = sizeof(saddr);
 
     memset(&packet_data_outgoing, 0, sizeof(packet_data_incoming));
+    pthread_mutex_init(&(packet_data_outgoing.lock), NULL);
 
     while (true) {
         //pthread_mutex_lock(&int_lock);
+        
         int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, (struct sockaddr *)&saddr, (socklen_t *)&saddr_len);
 
+        // pthread_mutex_lock(&(packet_data_outgoing.lock));
         packet_data_outgoing.packet_count++;
         packet_data_outgoing.byte_count += len;
 
-        if (time(NULL) - packet_data_outgoing.start_window_time >=  DATA_WINDOW_SIZE) {
-            packet_data_outgoing.previous_rate = packet_data_outgoing.packet_count /  DATA_WINDOW_SIZE;
+        if (time(NULL) - packet_data_outgoing.start_window_time >= DATA_WINDOW_SIZE) {
+            packet_data_outgoing.previous_rate = packet_data_outgoing.packet_count / DATA_WINDOW_SIZE;
             packet_data_outgoing.start_window_time = time(NULL);
             packet_data_outgoing.total_bytes += packet_data_outgoing.byte_count;
             packet_data_outgoing.total_packets += packet_data_outgoing.packet_count;
             packet_data_outgoing.byte_count = 0;
             packet_data_outgoing.packet_count = 0;
         }
-
-        //pthread_mutex_unlock(&int_lock);
+        // pthread_mutex_unlock(&(packet_data_outgoing.lock));
 
         if (len < 0) {
             perror("recvfrom error");

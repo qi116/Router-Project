@@ -59,9 +59,8 @@ struct packet_counter {
     uint64_t total_packets;
     uint64_t total_bytes;
     uint32_t previous_rate;
-    uint32_t previous_max;
-    uint32_t previous_min;
     uint32_t start_window_time;
+    pthread_mutex_t lock; // Mutex lock for thread-safe access
 };
 
 extern struct packet_counter packet_data_outgoing;

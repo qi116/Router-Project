@@ -1,5 +1,6 @@
 #include "management_app.h"
 #include <netinet/ip.h> // For struct iphdr
+#include <termios.h>
 
 void print_help(void) {
     puts("Available commands:");
@@ -16,22 +17,12 @@ void print_help(void) {
     // Add more commands as needed
 }
 
-#include <stdio.h>
-#include <unistd.h>
-#include <termios.h>
-#include <fcntl.h>
-#include <time.h>
-
 void print_stats(void) {
-    // Set stdin to non-blocking and non-canonical mode
-    struct termios oldt, newt;
-    tcgetattr(STDIN_FILENO, &oldt);
-    newt = oldt;
-    newt.c_lflag &= ~(ICANON | ECHO); // Disable buffering and echo
-    tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-    fcntl(STDIN_FILENO, F_SETFL, O_NONBLOCK); // Non-blocking input
+    /* Nice demo on how to exit loop using key press
+    https://stackoverflow.com/questions/9506198/how-to-exit-a-while-loop-with-a-keystroke-in-c
+    */
 
-    while (1) {
+    for (int i=0; i < 5; i++) {
         if (time(NULL) - packet_data_incoming.start_window_time >= DATA_WINDOW_SIZE) {
             packet_data_incoming.previous_rate = packet_data_incoming.byte_count / DATA_WINDOW_SIZE;
             packet_data_incoming.start_window_time = time(NULL);
@@ -57,18 +48,10 @@ void print_stats(void) {
         printf("Total incoming packets: %lu \n", (unsigned long)packet_data_incoming.total_packets);
         printf("Total outgoing packets: %lu \n\n", (unsigned long)packet_data_outgoing.total_packets);
 
-        printf("Press enter to exit or wait to refresh stats...\n");
+        printf("Press any key to exit or wait to refresh stats...\n");
 
-        sleep(3);  // Wait 3 second
-
-        if (getchar() != EOF) {
-            break;
-        }
+        sleep(1);  // Wait 1 second
     }
-
-    // Restore terminal settings
-    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
-    fcntl(STDIN_FILENO, F_SETFL, 0);
 }
 
 
