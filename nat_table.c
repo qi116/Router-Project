@@ -281,7 +281,7 @@ ip_port_id_t incoming_translation(nat_table_t *nat_table, ip_port_id_t nat, ip_p
         return error_ip_port_id();
     } else if (cur_time - nat_table->table[table_idx].last_used >= ENTRY_TIMEOUT) {
         // if timed out, remove entry and return error
-        remove_entry_internal(nat_table, table_idx);
+        remove_entry(nat_table, table_idx);
         return error_ip_port_id();
     }
 
