@@ -9,7 +9,8 @@ void print_help(void) {
     puts("  2 - Ping");
     puts("  3 - Show NAT table");
     puts("  4 - Remove element from NAT table");
-    puts("  5 - Show router statistics");
+    puts("  5 - Reset NAT table");
+    puts("  6 - Show router statistics");
     puts("  exit - Exit the router");
 
     
@@ -21,6 +22,8 @@ void print_stats(void) {
     /* Nice demo on how to exit loop using key press
     https://stackoverflow.com/questions/9506198/how-to-exit-a-while-loop-with-a-keystroke-in-c
     */
+
+    printf("Showing Router statistics for a few seconds:\n");
 
     for (int i=0; i < 5; i++) {
         if (time(NULL) - packet_data_incoming.start_window_time >= DATA_WINDOW_SIZE) {
@@ -386,6 +389,9 @@ void *management_cli(void *) {
         }
         else if (q[0] == '5') {
             reset_nat();
+        }
+        else if (q[0] == '6') {
+            print_stats();
         }
         else if (strstr(q, "help")) { print_help(); }
         else
