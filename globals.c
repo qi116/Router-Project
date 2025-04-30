@@ -21,7 +21,7 @@ int outsocket;
 
 // shared variables for hash table
 uint32_t public_ip;  // TODO - update with public ip of router
-
+uint32_t internal_ip;
 uint32_t subnet_mask = 0x000F;  // suffix set to last octet (/8)
 unsigned char gateway_mac[6];
 unsigned char external_mac[6];
@@ -43,20 +43,22 @@ Queue *ip_index_queue = NULL;  // Queue for IP assignment
 /**
  * @brief Initializes the IP pool with a range of IP addresses
  */
+
 void initialize_ip_index_queue() {
     ip_index_queue = createQueue();
     if (ip_index_queue == NULL) {
         fprintf(stderr, "Failed to create IP queue\n");
         exit(EXIT_FAILURE);
     }
+
     for (int i = 0; i < IP_POOL_SIZE; i++) {
         struct in_addr base_ip;
         inet_aton(IP_POOL_START, &base_ip);
         struct in_addr new_ip;
         new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i);
 
-        // Skip the internal IP address
-        if (ntohl(new_ip.s_addr) == ntohl(INTERNAL_IP)) { // Compare in host byte order
+        // Check if the current IP is the internal IP
+        if (ntohl(new_ip.s_addr) == ntohl(INTERNAL_IP)) {
             printf("Skipping internal IP: %s\n", inet_ntoa(new_ip));
             continue;
         }
