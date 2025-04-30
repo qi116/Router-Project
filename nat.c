@@ -189,7 +189,9 @@ void *incoming_nat(void *args) {
                 dest.port_id = ntohs(tcp->dest);
 
                 // perform translation
-                translated = incoming_translation(&tcp_table, dest, source);
+                pthread_mutex_lock(&int_lock);
+                translated = incoming_translation(&tcp_table, IPPROTO_TCP, dest, source, tcp->fin, tcp->ack);
+                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // no entry in nat table, ignore
@@ -218,7 +220,9 @@ void *incoming_nat(void *args) {
                 dest.port_id = ntohs(udp->dest);
 
                 // perform translation
-                translated = incoming_translation(&udp_table, dest, source);
+                pthread_mutex_lock(&int_lock);
+                translated = incoming_translation(&udp_table, IPPROTO_UDP, dest, source, false, false);
+                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // no entry in nat table, ignore
@@ -251,7 +255,9 @@ void *incoming_nat(void *args) {
                 dest.port_id = ntohs(icmp->un.echo.id);
 
                 // perform translation
-                translated = incoming_translation(&icmp_table, dest, source);
+                pthread_mutex_lock(&int_lock);
+                translated = incoming_translation(&icmp_table, IPPROTO_ICMP, dest, source, false, false);
+                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // no entry in nat table, ignore
@@ -318,9 +324,7 @@ void *outgoing_nat(void *args) {
     socklen_t saddr_len = sizeof(saddr);
 
     while (true) {
-        //pthread_mutex_lock(&int_lock);
         int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, (struct sockaddr *)&saddr, (socklen_t *)&saddr_len);
-        //pthread_mutex_unlock(&int_lock);
 
         if (len < 0) {
             perror("recvfrom error");
@@ -375,7 +379,9 @@ void *outgoing_nat(void *args) {
                 dest.port_id = ntohs(tcp->dest);
 
                 // perform translation (and add/update entry)
-                translated = outgoing_translation(&tcp_table, IPPROTO_TCP, source, dest);
+                pthread_mutex_lock(&int_lock);
+                translated = outgoing_translation(&tcp_table, IPPROTO_TCP, source, dest, tcp->fin, tcp->ack);
+                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // can't translate (no table space left), ignore
@@ -395,7 +401,9 @@ void *outgoing_nat(void *args) {
                 dest.port_id = ntohs(udp->dest);
 
                 // perform translation (and add/update entry)
-                translated = outgoing_translation(&udp_table, IPPROTO_UDP, source, dest);
+                pthread_mutex_lock(&int_lock);
+                translated = outgoing_translation(&udp_table, IPPROTO_UDP, source, dest, false, false);
+                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // can't translate (no table space left), ignore
@@ -418,7 +426,9 @@ void *outgoing_nat(void *args) {
                 source.port_id = ntohs(icmp->un.echo.id);
 
                 // perform translation (and add entry)
-                translated = outgoing_translation(&icmp_table, IPPROTO_ICMP, source, dest);
+                pthread_mutex_lock(&int_lock);
+                translated = outgoing_translation(&icmp_table, IPPROTO_ICMP, source, dest, false, false);
+                pthread_mutex_unlock(&int_lock);
 
                 if (translated.ip == 0 && translated.port_id == 0) {
                     // can't translate (no table space left), ignore
