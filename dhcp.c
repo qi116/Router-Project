@@ -25,9 +25,14 @@
 
 hashmap_t mac_to_ip_map; // Hashmap to store MAC to IP mapping
 
-/*
-Will be better when we use a queue
-*/
+
+/**
+ * @brief Assigns an IP address to a given MAC address
+ * @param mac MAC address in string format
+ * @return Assigned IP address in string format
+ * Temporarily deques
+ * primarily for DHCPDISCOVER
+ */
 char* assign_ip(char *mac) {
 
     int search_res = map_search(&mac_to_ip_map, mac);
@@ -44,6 +49,12 @@ char* assign_ip(char *mac) {
     return ip_pool[ip_index].ip_addr;
 }
 
+/**
+ * @brief Formats a MAC address into a string for debugging
+ * @param mac MAC address in byte array format
+ * @param mac_str output string to store the formatted MAC address
+ * @param mac_str_size size of the output string buffer
+ */
 void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size) {
     if (mac_str_size < 18) {
         // Not enough space to store the formatted MAC
@@ -56,8 +67,10 @@ void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size) 
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 }
 
-// Will iterate the mac_to_ip_map and clean up expired leases.
-// Just iterate the entirety of the hashmap's capacity
+/**
+ * @brief Cleans up expired leases in the IP pool
+ * Can be called whenever, but used when DHCPACK is sent
+ */
 void cleanup_expired_leases() {
     time_t now = time(NULL);
     for (int i = 0; i < CAPACITY; i++) {
@@ -97,18 +110,20 @@ void cleanup_expired_leases() {
     }
 }
 
+/**
+ * @brief Sends a DHCP Offer packet to the client in response to a DHCP Discover
+ * @param sockfd Socket file descriptor
+ * @param packet Pointer to the DHCP packet to be sent
+ */
 void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
     packet->op = 2; //Become BOOTREPLY to indicate it's from the server
     packet->htype = 1; // Ethernet
     packet->hlen = 6; // MAC address length
     packet->hops = 0;
 
-    //Some of the above values might already be fine through the DHCPDISCOVER, but I didn't check
-
-    // Set broadcast flag
+    // Set broadcast flag (no IP to identify the host yet)
     packet->flags = htons(0x8000); 
 
-    // Assign an IP from the pool
     // Need to convert to string because inet_ntoa accepts string not uint8_t array
     char mac_str[18];
     format_mac_address(packet->chaddr, mac_str, sizeof(mac_str));
@@ -119,10 +134,8 @@ void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
         return;
     }
 
-
+    // Need to set variety of options for DHCP packet
     packet->yiaddr.s_addr = inet_addr(offered_ip); 
-
-
     uint8_t *options = packet->options;
     memset(options, 0, 255); // Clear existing options to prevent conflicts
     
@@ -170,11 +183,16 @@ void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
     if (send_out < 0) {
         perror("Error in sending DHCPOFFER");
     }
-    else {
-        // printf("Sent: DHCPOFFER with IP %s\n", offered_ip);
-    }
 }
 
+
+/**
+ * @brief Sends a DHCP NAK packet to the client in response to a DHCP Request
+ * @param sockfd Socket file descriptor
+ * @param packet Pointer to the DHCP packet to be sent
+ * @param client_addr Pointer to the client's address structure
+ * Should only be used when client makes a DHCP message that can't be satisfied 
+ */
 void send_dhcp_nak(int sockfd, struct dhcp_packet *packet, struct sockaddr_in *client_addr) {
 
     uint8_t *options = packet->options;
@@ -192,6 +210,12 @@ void send_dhcp_nak(int sockfd, struct dhcp_packet *packet, struct sockaddr_in *c
     }
 }
 
+/**
+ * @brief Sends a DHCP ACK packet to the client in response to a DHCP Request
+ * @param sockfd Socket file descriptor
+ * @param packet Pointer to the DHCP packet to be sent
+ * Should only be used when client makes a DHCP message that can be satisfied
+ */
 void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     packet->op = 2; //Become BOOTREPLY to indicate it's from the server
     packet->htype = 1; // Ethernet
@@ -202,7 +226,6 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     packet->giaddr.s_addr = 0;
 
     //Some of the above values might already be fine through the DHCPDISCOVER, but I didn't check
-    // char *ip = ""; //TODO: Find the ip!!
     struct in_addr requested_ip;
     int requested_ip_found = 0;
     
@@ -262,8 +285,6 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     }
     packet->yiaddr = requested_ip;
     
-    // printf("ip: %s\n", entry.ip_addr);
-
 
     options[0] = 53;  // DHCP Message Type
     options[1] = 1;   // Length
@@ -279,8 +300,6 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
     *(uint32_t *)&options[5] = actual_server_ip;
 
     packet->siaddr.s_addr = actual_server_ip;
-
-
 
     options[9] = 51;  // Lease Time
     options[10] = 4;
@@ -327,6 +346,10 @@ void print_mac_address(uint8_t *mac) {
            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 }
 
+
+/**
+ * @brief Main loop for the entire DHCP server that recieves all given messages
+ */
 void *handle_dhcp_server() {
     int sockfd;
     struct sockaddr_in server_addr, client_addr;
@@ -377,6 +400,7 @@ void *handle_dhcp_server() {
             buffer[recv_len] = '\0';
 
             struct dhcp_packet *dhcp = (struct dhcp_packet *) buffer;
+
             if (ntohl(dhcp->magic_cookie) != DHCP_MAGIC_COOKIE) { // Need magic cookie to be correct Hard coded value
                 printf("Magic cookie doesn't match\n");
                 continue;
@@ -398,20 +422,19 @@ void *handle_dhcp_server() {
                     continue;
                 }
                 uint8_t opt_len = dhcp->options[i + 1];
-                // // Validate option length to prevent overflow
-                // // We only need to worry about option lengths of 
+                // Validate option length to prevent overflow
+                // We only need to worry about option lengths of 
 
                 // Check for DHCP Message Type (53) with length 1
                 if (opt_type == 53 && opt_len == 1) {
                     uint8_t msg_type = dhcp->options[i + 2];
-                    // printf("DHCP Message Type: %d\n", msg_type);
+
                     if (msg_type == DHCP_DISCOVER) {
 
                         send_dhcp_offer(sockfd, dhcp);
                     }
                     else if (msg_type == DHCP_REQUEST) {
-                        // printf("Received DHCP REQUEST\n");
-                        // print_mac_address(dhcp->chaddr);
+
 
                         // Extract the requested IP (option 50)
                         char requested_ip[16] = {0};
@@ -423,7 +446,6 @@ void *handle_dhcp_server() {
                                 break;
                             }
                         }
-                        // printf("requested: %s\n", requested_ip);
 
                         send_dhcp_ack(sockfd, dhcp);
                     }

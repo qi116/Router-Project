@@ -4,8 +4,8 @@
 #include <termios.h>
 #include <pthread.h>
 
-// Define max macro
-#define max(a, b) ((a) > (b) ? (a) : (b))
+
+#define max(a, b) ((a) > (b) ? (a) : (b)) // max macro
 
 void print_help(void) {
     puts("Available commands:");
@@ -17,11 +17,14 @@ void print_help(void) {
     puts("  5 - Reset NAT table");
     puts("  6 - Show router statistics");
     puts("  exit - Exit the router");
-
-    // Add more commands as needed
 }
 
+
+/**
+ * @brief This function prints the router statistics for data rate and total bytes.
+ */
 void print_stats(void) {
+
     printf("Showing Router statistics for a few seconds:\n");
 
     float max_incoming_rate = 0.0;
@@ -74,6 +77,11 @@ void print_stats(void) {
     printf("Total outgoing packets: %lu\n", max_total_outgoing_packets);
 }
 
+
+/**
+ * @brief prints actvei elements in dhcp table with corresponding mac address and IP
+ */
+
 void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
     printf("| No. | MAC Address       | IP Address     | Lease Expiry                |\n");
@@ -92,14 +100,11 @@ void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
 }
 
-/*
-Indexing:
-0 -> print all 3 nat tables
-1 -> tcp
-2 -> udp
-3 -> icmp
-*/
 
+/**
+ * @brief prints the nat table with all active entries
+ * @param nat_table pointer to the nat table
+ */
 void print_nat_table(nat_table_t *nat_table) {
     time_t cur_time = time(NULL);
 
@@ -155,10 +160,14 @@ void print_nat_table(nat_table_t *nat_table) {
     printf("-------------------------------------------------------------------------------------------------------------------------------\n");
     printf("Dumped %d entries:\n", nat_table->active_entries);
 }
-/*
-    Takes an ip as a string. Like "8.8.8.8" or host name like "www.google.com"
-    Be careful! Code injection vulnerability...
-*/
+
+
+/**
+ * @brief pings the given host using the system ping command
+ * @param nat_table pointer to the nat table
+ * Takes an ip as a string. Like "8.8.8.8" or host name like "www.google.com"
+ * Be careful! Code injection vulnerability...
+ */
 void ping(char *host) {
     char command[64];
     snprintf(command, sizeof(command), "ping -c 1 %s", host);
@@ -171,7 +180,12 @@ void ping(char *host) {
 
 #define PING_PKT_SIZE 64
 
-// Checksum calculation
+/**
+ * @brief Calculate the checksum of a packet
+ * @param b Pointer to the packet
+ * @param len Length of the packet
+ * @return Checksum value
+ */
 unsigned short checksum(void *b, int len) {
     unsigned short *buf = b;
     unsigned int sum = 0;
@@ -182,6 +196,10 @@ unsigned short checksum(void *b, int len) {
     return ~sum;
 }
 
+/**
+ * @brief Ping a host using raw sockets
+ * @param host Hostname or IP address to ping
+ */
 void ping_sock(char *host) {
     int sock;
     struct sockaddr_in addr;
@@ -276,6 +294,10 @@ void ping_sock(char *host) {
     close(sock);
 }
 
+/**
+ * @brief Print the NAT table based on user input
+ * @param nat_table Pointer to the NAT table
+ */
 void print_nat() {
     char q[128];
     printf("Print NAT Table \n");
@@ -301,6 +323,10 @@ void print_nat() {
     print_nat_table(table);
 }
 
+/*
+* @brief Safely remove an entry from the NAT table
+* 
+*/
 void delete_element() {
     // Get table
     char q[128];
@@ -330,19 +356,20 @@ void delete_element() {
     printf("Index to remove: ");
     char ind[5];
     fgets(ind, sizeof(ind), stdin);
-    ind[strcspn(ind, "\n")] = 0;
 
+    // Need to do some string to long conversion
+    ind[strcspn(ind, "\n")] = 0;
     int ind_num;
     char *endptr;
-
     ind_num = strtol(ind, &endptr, 10);
+
     // Check if conversion was valid
     if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
         printf("Invalid index!!\n");
         return;
     }
     printf("Table size: %d\n", table->active_entries);
-    int out = remove_entry(table, ind_num);
+    int out = remove_entry(table, ind_num); // remove_entry returns or say if unsucessful
     if (out == -1) {
         printf("Entry does not exist\n");
 
@@ -351,6 +378,10 @@ void delete_element() {
     }
 }
 
+
+/**
+ * @brief CLI to reset the NAT table (delete all entries) based on user input
+ */
 void reset_nat() {
     // Get table
     char q[128];
@@ -380,6 +411,11 @@ void reset_nat() {
     pthread_mutex_unlock(&int_lock);
 }
 
+/**
+ * @brief Management CLI thread function
+ * @param pointer for thread to to take control
+ * @return NULL
+ */
 void *management_cli(void *) {
     char q[128];
     puts("Management application - Type 'exit' to exit");

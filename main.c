@@ -63,10 +63,11 @@ int main() {
     printf("Obtained the gateway mac address\n");
     public_ip = ntohl(get_ip(EXT_INTERFACE));
     printf("Obtained the external IP address of ther router\n");
-    // TODO - this currently sets the internal interface IP
+    // this currently sets the internal interface IP
     set_ip(INT_INTERFACE, htonl(0x0A000001));
     internal_ip = htonl(0x0A000001);
     printf("Set the internal IP address of the router\n");
+    
     // init the hash tables
     init_nat_table(&tcp_table);
     init_nat_table(&udp_table);
