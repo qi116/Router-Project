@@ -1,23 +1,23 @@
 #include "globals.h"
-#include "hash.h"
-#include <string.h>
+
 #include <arpa/inet.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <pthread.h>
-#include "queue.h"
+#include <string.h>
 
-#include <pthread.h>
+#include "hash.h"
+#include "queue.h"
 
 // define the in and out sockets
 int insocket;
 int outsocket;
 
 // shared variables for hash table
-uint32_t public_ip; // TODO - update with public ip of router
+uint32_t public_ip;  // TODO - update with public ip of router
 uint32_t internal_ip;
-uint32_t subnet_mask = 0x000F;      // suffix set to last octet (/8)
-unsigned char gateway_mac[6]; 
+uint32_t subnet_mask = 0x000F;  // suffix set to last octet (/8)
+unsigned char gateway_mac[6];
 unsigned char external_mac[6];
 unsigned char internal_mac[6];
 
@@ -32,7 +32,7 @@ pthread_mutex_t int_lock;
 
 // int next_available_ip = 0;
 
-Queue *ip_index_queue = NULL; // Queue for IP assignment
+Queue *ip_index_queue = NULL;  // Queue for IP assignment
 
 void initialize_ip_index_queue() {
     ip_index_queue = createQueue();
@@ -47,13 +47,13 @@ void initialize_ip_index_queue() {
 
 void initialize_ip_pool() {
     struct in_addr base_ip;
-    inet_aton(IP_POOL_START, &base_ip); //starting ip converted to binary form and put into base_ip
+    inet_aton(IP_POOL_START, &base_ip);  // starting ip converted to binary form and put into base_ip
     for (int i = 0; i < IP_POOL_SIZE; i++) {
         struct in_addr new_ip;
-        new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i); // initial IP address incremented by i 
-        strcpy(ip_pool[i].ip_addr, inet_ntoa(new_ip)); // converts to a human readable string
-        ip_pool[i].mac_addr[0] = '\0';  // Mark as unused
-        ip_pool[i].lease_expiry = 0; // Initialize lease expiry
+        new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i);  // initial IP address incremented by i
+        strcpy(ip_pool[i].ip_addr, inet_ntoa(new_ip));     // converts to a human readable string
+        ip_pool[i].mac_addr[0] = '\0';                     // Mark as unused
+        ip_pool[i].lease_expiry = 0;                       // Initialize lease expiry
     }
     initialize_ip_index_queue();
     dequeue(ip_index_queue);

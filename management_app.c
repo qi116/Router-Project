@@ -1,5 +1,6 @@
 #include "management_app.h"
-#include <netinet/ip.h> // For struct iphdr
+
+#include <netinet/ip.h>  // For struct iphdr
 #include <termios.h>
 
 void print_help(void) {
@@ -13,8 +14,6 @@ void print_help(void) {
     puts("  6 - Show router statistics");
     puts("  exit - Exit the router");
 
-    
-
     // Add more commands as needed
 }
 
@@ -25,7 +24,7 @@ void print_stats(void) {
 
     printf("Showing Router statistics for a few seconds:\n");
 
-    for (int i=0; i < 5; i++) {
+    for (int i = 0; i < 5; i++) {
         if (time(NULL) - packet_data_incoming.start_window_time >= DATA_WINDOW_SIZE) {
             packet_data_incoming.previous_rate = packet_data_incoming.byte_count / DATA_WINDOW_SIZE;
             packet_data_incoming.start_window_time = time(NULL);
@@ -57,7 +56,6 @@ void print_stats(void) {
     }
 }
 
-
 void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
     printf("| No. | MAC Address       | IP Address     | Lease Expiry                |\n");
@@ -65,10 +63,10 @@ void print_dhcp_table(void) {
     for (int i = 0; i < IP_POOL_SIZE; i++) {
         if (ip_pool[i].mac_addr[0] != '\0') {
             char *lease_str = ctime(&ip_pool[i].lease_expiry);
-            lease_str[strcspn(lease_str, "\n")] = 0; // Remove newline from ctime
-            printf("| %-3d | %-17s | %-14s | %-27s |\n", 
-                   (i + 1), 
-                   ip_pool[i].mac_addr, 
+            lease_str[strcspn(lease_str, "\n")] = 0;  // Remove newline from ctime
+            printf("| %-3d | %-17s | %-14s | %-27s |\n",
+                   (i + 1),
+                   ip_pool[i].mac_addr,
                    ip_pool[i].ip_addr,
                    lease_str);
         }
@@ -85,33 +83,59 @@ Indexing:
 */
 
 void print_nat_table(nat_table_t *nat_table) {
-    printf("Dumping %d entries:\n", nat_table->active_entries);
-    printf("Index | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | Protocol \n");
-    printf("-----------------------------------------------------------------------------------------------------------\n");
+    time_t cur_time = time(NULL);
 
+    printf("---------------------------------------------------------------------------------------------------------------------------------------\n");
+    printf("| Index | Protocol | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | NAT Port | Last used |\n");
+    printf("---------------------------------------------------------------------------------------------------------------------------------------\n");
+
+    pthread_mutex_lock(&int_lock);
     for (int i = 0; i < NAT_SIZE; i++) {
         if (nat_table->table[i].active) {
             nat_entry_t entry = nat_table->table[i];
 
-            struct in_addr ext_ip, int_ip;
-            ext_ip.s_addr = entry.external.ip;
-            int_ip.s_addr = entry.internal.ip;
-            char * proto_name;
+            if (cur_time - entry.last_used >= ENTRY_TIMEOUT) {
+                // if timed out, remove entry and continue
+                remove_entry(nat_table, i);
+                continue;
+            }
+
+            // prepare string for protocol name
+            char proto_name[20];
             switch (entry.proto) {
                 case IPPROTO_ICMP:
-                    proto_name = "ICMP";
+                    sprintf(proto_name, "ICMP");
                     break;
                 case IPPROTO_TCP:
-                    proto_name = "TCP";
+                    sprintf(proto_name, "TCP");
                     break;
                 case IPPROTO_UDP:
-                    proto_name = "UDP";
+                    sprintf(proto_name, "UDP");
                     break;
             }
 
-            printf("%5d | %19s | %21d | %19s | %21d | %8s \n", i, inet_ntoa(int_ip), entry.internal.port_id, inet_ntoa(ext_ip), entry.external.port_id, proto_name);
+            // prepare for ip addr strings
+            struct in_addr int_ip, ext_ip;
+            char int_ip_str[20], ext_ip_str[20];
+            int_ip.s_addr = htonl(entry.internal.ip);
+            ext_ip.s_addr = htonl(entry.external.ip);
+            sprintf(int_ip_str, "%s", inet_ntoa(int_ip));
+            sprintf(ext_ip_str, "%s", inet_ntoa(ext_ip));
+
+            // prepare string for time
+            struct tm *time_info;
+            char time_str[10];
+            time_info = localtime(&entry.last_used);
+            strftime(time_str, 9, "%T", time_info);
+
+            printf("| %5d | %8s | %19s | %21d | %19s | %21d | %8d | %9s |\n",
+                   i, proto_name, int_ip_str, entry.internal.port_id, ext_ip_str, entry.external.port_id, entry.nat.port_id, time_str);
         }
     }
+    pthread_mutex_unlock(&int_lock);
+
+    printf("-------------------------------------------------------------------------------------------------------------------------------\n");
+    printf("Dumped %d entries:\n", nat_table->active_entries);
 }
 /*
     Takes an ip as a string. Like "8.8.8.8" or host name like "www.google.com"
@@ -134,7 +158,7 @@ unsigned short checksum(void *b, int len) {
     unsigned short *buf = b;
     unsigned int sum = 0;
     for (; len > 1; len -= 2) sum += *buf++;
-    if (len == 1) sum += *(unsigned char*)buf;
+    if (len == 1) sum += *(unsigned char *)buf;
     sum = (sum >> 16) + (sum & 0xFFFF);
     sum += (sum >> 16);
     return ~sum;
@@ -146,21 +170,21 @@ void ping_sock(char *host) {
     struct hostent *hname;
 
     hname = gethostbyname(host);
-    if (!hname) { //Can't find hostname or IP
+    if (!hname) {  // Can't find hostname or IP
         fprintf(stderr, "gethostbyname failed for '%s': %s\n", host, hstrerror(h_errno));
         return;
     }
 
     addr.sin_family = hname->h_addrtype;
     addr.sin_port = 0;
-    addr.sin_addr.s_addr = *(long*)hname->h_addr;
+    addr.sin_addr.s_addr = *(long *)hname->h_addr;
 
     sock = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
 
     struct timeval timeout;
-    timeout.tv_sec = 1;        // seconds
-    timeout.tv_usec = 0;       // microseconds
-    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)); // Timeout if fail
+    timeout.tv_sec = 1;                                                    // seconds
+    timeout.tv_usec = 0;                                                   // microseconds
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));  // Timeout if fail
 
     struct icmphdr icmp_hdr;
     memset(&icmp_hdr, 0, sizeof(icmp_hdr));
@@ -182,22 +206,21 @@ void ping_sock(char *host) {
     } else {
         printf("Running as root.\n");
     }
- 
+
     printf("UID=%d, EUID=%d\n", getuid(), geteuid());
     printf("dest.sin_family=%d\n", addr.sin_family);
     printf("packet length sending = %zu\n", sizeof(struct icmphdr));
     printf("ICMP type = %d, code = %d, checksum = 0x%04x\n", icmp_hdr.type, icmp_hdr.code, icmp_hdr.checksum);
 
-
     if (sendto(sock, packet, sizeof(packet), 0,
-               (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+               (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         if (errno == EPERM) {
             printf("Permission error: Need root or CAP_NET_RAW to send raw packets.\n");
         } else {
             perror("sendto failed");
         }
         perror("sendto");
-	close(sock);
+        close(sock);
         return;
     }
 
@@ -205,7 +228,7 @@ void ping_sock(char *host) {
     char recv_buf[1024];
     uint bytes_received = 0;
     if ((bytes_received = recvfrom(sock, recv_buf, sizeof(recv_buf), 0,
-                 (struct sockaddr*)&addr, &addr_len)) <= 0) {
+                                   (struct sockaddr *)&addr, &addr_len)) <= 0) {
         perror("recvfrom");
         return;
     }
@@ -214,7 +237,7 @@ void ping_sock(char *host) {
         perror("recvfrom");
         return;
     }
-    
+
     // Skip IP header
     struct iphdr *ip_hdr = (struct iphdr *)recv_buf;
     uint32_t ip_hdr_len = ip_hdr->ihl * 4;  // ihl is the number of 32-bit words
@@ -222,9 +245,9 @@ void ping_sock(char *host) {
         fprintf(stderr, "Packet too short\n");
         return;
     }
-    
+
     struct icmphdr *icmp_hdr_recv = (struct icmphdr *)(recv_buf + ip_hdr_len);
-    
+
     if (icmp_hdr_recv->type == ICMP_ECHOREPLY &&
         icmp_hdr_recv->un.echo.id == getpid() &&
         icmp_hdr_recv->un.echo.sequence == 1) {
@@ -233,7 +256,6 @@ void ping_sock(char *host) {
         printf("Ping to %s: Failed (no echo reply)\n", host);
     }
     close(sock);
-
 }
 
 void print_nat() {
@@ -244,24 +266,21 @@ void print_nat() {
     puts("  3 - ICMP");
     printf("NAT Table number: ");
     fgets(q, sizeof(q), stdin);
-    nat_table_t table = udp_table;
-    if(q[0] == '1') {
+    nat_table_t *table;
+    if (q[0] == '1') {
         printf("UDP NAT Table: \n");
-        table = udp_table;
-    }
-    else if(q[0] == '2') {
+        table = &udp_table;
+    } else if (q[0] == '2') {
         printf("TCP NAT Table: \n");
-        table = tcp_table;
-    }
-    else if(q[0] == '3') {
+        table = &tcp_table;
+    } else if (q[0] == '3') {
         printf("ICMP NAT Table: \n");
-        table = icmp_table;
-    }
-    else {
+        table = &icmp_table;
+    } else {
         printf("Invalid table number\n");
         return;
     }
-    print_nat_table(&table);
+    print_nat_table(table);
 }
 
 void delete_element() {
@@ -274,33 +293,29 @@ void delete_element() {
     printf("NAT Table number: ");
     fgets(q, sizeof(q), stdin);
 
-    nat_table_t *table = &udp_table;
-    if(q[0] == '1') {
+    nat_table_t *table;
+    if (q[0] == '1') {
         printf("UDP NAT Table \n");
         table = &udp_table;
-    }
-    else if(q[0] == '2') {
+    } else if (q[0] == '2') {
         printf("TCP NAT Table \n");
         table = &tcp_table;
-    }
-    else if(q[0] == '3') {
+    } else if (q[0] == '3') {
         printf("ICMP NAT Table \n");
         table = &icmp_table;
-    }
-    else {
+    } else {
         printf("Invalid table number\n");
         return;
     }
 
     // Get index
     printf("Index to remove: ");
-    char ind[5]; 
+    char ind[5];
     fgets(ind, sizeof(ind), stdin);
     ind[strcspn(ind, "\n")] = 0;
 
     int ind_num;
     char *endptr;
-
 
     ind_num = strtol(ind, &endptr, 10);
     // Check if conversion was valid
@@ -312,9 +327,8 @@ void delete_element() {
     int out = remove_entry(table, ind_num);
     if (out == -1) {
         printf("Entry does not exist\n");
-       
-    }
-    else {
+
+    } else {
         printf("Successfully removed element at index: %d\n", ind_num);
     }
 }
@@ -329,25 +343,22 @@ void reset_nat() {
     printf("NAT Table number: ");
     fgets(q, sizeof(q), stdin);
 
-    nat_table_t *table = &udp_table;
-    if(q[0] == '1') {
+    nat_table_t *table;
+    if (q[0] == '1') {
         printf("UDP NAT Table \n");
         table = &udp_table;
-    }
-    else if(q[0] == '2') {
+    } else if (q[0] == '2') {
         printf("TCP NAT Table \n");
         table = &tcp_table;
-    }
-    else if(q[0] == '3') {
+    } else if (q[0] == '3') {
         printf("ICMP NAT Table \n");
         table = &icmp_table;
-    }
-    else {
+    } else {
         printf("Invalid table number\n");
         return;
     }
     pthread_mutex_lock(&int_lock);
-    init_nat_table(table); //resets the nat table.
+    init_nat_table(table);  // resets the nat table.
     pthread_mutex_unlock(&int_lock);
 }
 
@@ -359,44 +370,41 @@ void *management_cli(void *) {
     while (1) {
         printf("> ");
         if (!fgets(q, sizeof(q), stdin)) break;  // Handle EOF (Ctrl+D)
-        
+
         q[strcspn(q, "\n")] = 0;
         for (int i = 0; q[i]; i++) {
             q[i] = tolower(q[i]);
         }
         if (q[0] == '\0') {
             continue;
-        }
-        else if (q[0] == '1') {
+        } else if (q[0] == '1') {
             print_dhcp_table();
-        }
-        else if (q[0] == '2') {
+        } else if (q[0] == '2') {
             printf("Enter an IP or Host to ping: \n");
             fgets(q, sizeof(q), stdin);
             size_t ln = strlen(q) - 1;
-            if (*q && q[ln] == '\n') //remove new line at the end 
+            if (*q && q[ln] == '\n')  // remove new line at the end
                 q[ln] = '\0';
-            
+
             ping_sock(q);
             // Only allowing hard coded IP for google because otherwise code injection is possible.
             // ping("8.8.8.8");
-        }
-        else if (q[0] == '3') {
+        } else if (q[0] == '3') {
             print_nat();
-        }
-        else if (q[0] == '4') {
+        } else if (q[0] == '4') {
             delete_element();
-        }
-        else if (q[0] == '5') {
+        } else if (q[0] == '5') {
             reset_nat();
-        }
-        else if (q[0] == '6') {
+        } else if (q[0] == '6') {
             print_stats();
-        }
-        else if (strstr(q, "help")) { print_help(); }
-        else
-        if (strstr(q, "exit")) { puts("Goodbye"); exit_router(); break; }
-        else puts("I don't understand. Type 'help'");
+        } else if (strstr(q, "help")) {
+            print_help();
+        } else if (strstr(q, "exit")) {
+            puts("Goodbye");
+            exit_router();
+            break;
+        } else
+            puts("I don't understand. Type 'help'");
     }
 
     return NULL;

@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+
 #include "utils.h"
 
 typedef struct {
@@ -26,4 +27,4 @@ void *incoming_nat(void *);
 void *outgoing_nat(void *);
 void display_packet(char *);
 
-#endif // nat.h
+#endif  // nat.h

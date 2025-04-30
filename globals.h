@@ -9,7 +9,6 @@
 #include "queue.h"
 #include <unistd.h>
 
-#define MAX_NAT_ENTRIES 65536
 #define EXT_INTERFACE "enp0s8"
 #define INT_INTERFACE "enp0s9"
 

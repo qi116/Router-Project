@@ -1,23 +1,23 @@
-#include <pthread.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdbool.h>
-#include <stdint.h>
-#include <string.h>
-#include <time.h>
-#include <assert.h>
-#include <unistd.h>
+#include "nat_table.h"
 
-#include <sys/types.h>
 #include <arpa/inet.h>
-#include <net/if.h>
-#include <netinet/ip.h>
+#include <assert.h>
 #include <linux/tcp.h>
 #include <linux/udp.h>
+#include <net/if.h>
+#include <netinet/ip.h>
+#include <pthread.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <time.h>
+#include <unistd.h>
 
-#include "hash.h"
-#include "nat_table.h"
 #include "globals.h"
+#include "hash.h"
 
 // int main() {
 //     test_nat_table();
@@ -54,91 +54,33 @@ ip_port_id_t error_ip_port_id() {
  * Initalizes or resets a nat_table_t
  */
 void init_nat_table(nat_table_t *nat_table) {
-
     memset(nat_table, 0, sizeof(nat_table_t));
 
     // initialize lookup hashmaps
     init_map(&nat_table->int_lookup);
     init_map(&nat_table->nat_lookup);
-    
+
     // initialize idx queues and fill with available port numbers and table idxs
     init_queue(&nat_table->next_table_idx);
     init_queue(&nat_table->next_nat_port_id);
-    
+
     for (int i = 0; i < NAT_SIZE; i++) {
-        queue_push(&nat_table->next_table_idx, (uint16_t) i);
+        queue_push(&nat_table->next_table_idx, (uint16_t)i);
     }
 
     for (int i = 0; i < PORT_ID_RANGE; i++) {
-        queue_push(&nat_table->next_nat_port_id, (uint16_t) (STARTING_PORT_ID + i));
+        queue_push(&nat_table->next_nat_port_id, (uint16_t)(STARTING_PORT_ID + i));
     }
 
     nat_table->total_entries = 0;
     nat_table->active_entries = 0;
 }
 
-
-
-/**
- * Dumps given nat_table_t
- */
-void dump_nat_table(nat_table_t *nat_table) {
-    time_t cur_time = time(NULL);
-
-    // printf("Dumping %d entries:\n", nat_table->active_entries);
-    // printf("-------------------------------------------------------------------------------------------------------------------------------\n");
-    // printf("| Protocol | Internal IP Address | Internal Port/QueryID | External IP Address | External Port/QueryID | NAT Port | Last used |\n");
-    // printf("-------------------------------------------------------------------------------------------------------------------------------\n");
-
-    for (int i = 0; i < NAT_SIZE; i++) {
-        if (nat_table->table[i].active) {
-            nat_entry_t entry = nat_table->table[i];
-
-            if (cur_time - entry.last_used >= ENTRY_TIMEOUT) {
-                // if timed out, remove entry and continue
-                remove_entry(nat_table, i);
-                continue;
-            }
-
-            // prepare string for protocol name
-            char proto_name[20];
-            switch (entry.proto) {
-                case IPPROTO_ICMP:
-                    sprintf(proto_name, "ICMP");
-                    break;
-                case IPPROTO_TCP:
-                    sprintf(proto_name, "TCP");
-                    break;
-                case IPPROTO_UDP:
-                    sprintf(proto_name, "UDP");
-                    break;
-            }
-
-            // prepare for ip addr strings
-            struct in_addr int_ip, ext_ip;
-            char int_ip_str[20], ext_ip_str[20];
-            int_ip.s_addr = htonl(entry.internal.ip);
-            ext_ip.s_addr = htonl(entry.external.ip);
-            sprintf(int_ip_str, "%s", inet_ntoa(int_ip));
-            sprintf(ext_ip_str, "%s", inet_ntoa(ext_ip));
-
-            // prepare string for time
-            struct tm * time_info;
-            char time_str[10];
-            time_info = localtime(&entry.last_used);
-            strftime(time_str, 9, "%T", time_info);
-
-            // printf("| %8s | %19s | %21d | %19s | %21d | %8d | %9s |\n",
-            //     proto_name, int_ip_str, entry.internal.port_id, ext_ip_str, entry.external.port_id, entry.nat.port_id, time_str);
-        }
-    }
-}
-
 /**
  * Adds entry to next available spot in NAT table
- * 
+ *
  * Requires caller to check that no entry with given internal is active
- * 
+ *
  * Returns index in table when added, -1 if table is full
  */
 int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external) {
@@ -173,12 +115,12 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_p
     // find next available spot in table and next available NAT port
     assert(nat_table->next_table_idx.size > 0);
     assert(nat_table->next_nat_port_id.size > 0);
-    table_idx = (int) queue_pop(&nat_table->next_table_idx);
+    table_idx = (int)queue_pop(&nat_table->next_table_idx);
     nat_port_id = queue_pop(&nat_table->next_nat_port_id);
 
     // create NAT entry struct
     nat.ip = public_ip;
-    nat.port_id = (uint16_t) nat_port_id;
+    nat.port_id = (uint16_t)nat_port_id;
 
     // populate entry in nat_table
     entry = &nat_table->table[table_idx];
@@ -188,6 +130,7 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_p
     entry->internal = internal;
     entry->external = external;
     entry->nat = nat;
+    entry->tcp_state = NONE;  // set to NONE for UDP and ICMP too, but value is ignored
 
     // increment counters
     nat_table->active_entries++;
@@ -205,7 +148,7 @@ int add_entry(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_p
 
 /**
  * Removes entry in table by setting active bit to false
- * 
+ *
  * Returns table_idx of removed entry or -1 when cannot be found
  */
 int remove_entry(nat_table_t *nat_table, int table_idx) {
@@ -244,7 +187,7 @@ int remove_entry(nat_table_t *nat_table, int table_idx) {
 
 /**
  * Removes entry in table by setting active bit to false
- * 
+ *
  * Returns table_idx of removed entry or -1 when cannot be found
  */
 int remove_entry_internal(nat_table_t *nat_table, int table_idx) {
@@ -280,11 +223,11 @@ int remove_entry_internal(nat_table_t *nat_table, int table_idx) {
  * Translates internal ip_port_id_t to NATed ip_port_id_t
  * Creates new entry if entry did not exist
  * Will update old entry's external if same source but different destination (will keep NATed port_id)
- * 
+ *
  * If valid entry, translate and return ip_port_id_t of entry
  * If error, return ip_port_id_t where ip & port_id == 0 (table full)
  */
-ip_port_id_t outgoing_translation(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external) {
+ip_port_id_t outgoing_translation(nat_table_t *nat_table, uint8_t proto, ip_port_id_t internal, ip_port_id_t external, bool tcp_fin, bool tcp_ack) {
     char int_key[30];
     int table_idx;
     time_t cur_time = time(NULL);
@@ -303,25 +246,42 @@ ip_port_id_t outgoing_translation(nat_table_t *nat_table, uint8_t proto, ip_port
         }
     }
 
+    nat_entry_t *entry = &nat_table->table[table_idx];
+
     // update external dest and last used
     if (proto != IPPROTO_ICMP)
-        nat_table->table[table_idx].external = external;
+        entry->external = external;
 
-    nat_table->table[table_idx].last_used = cur_time;
+    entry->last_used = cur_time;
+    ip_port_id_t output = entry->nat;
 
-    ip_port_id_t output = nat_table->table[table_idx].nat;
-    // return NATed ip_port_id_t
+    // check for tcp termination sequuence and update state/remove entry (if applicable)
+    if (proto == IPPROTO_TCP) {
+        if (entry->tcp_state == NONE && tcp_fin) {
+            entry->tcp_state = FIN1;
+        } else if (entry->tcp_state == FIN1 && tcp_ack) {
+            entry->tcp_state = ACK1;
+        }
+
+        if (entry->tcp_state == ACK1 && tcp_fin) {
+            entry->tcp_state = FIN2;
+        } else if (entry->tcp_state == FIN2 && tcp_ack) {
+            entry->tcp_state = DONE;
+            remove_entry(nat_table, table_idx);
+        }
+    }
+
     return output;
 }
 
 /**
  * Translates NATed ip_port_id_t to actual internal ip_port_id_t
  * Does not translate if the (external) source is different from the one stored in the table (for security)
- * 
+ *
  * If valid entry, translate and return ip_port_id_t of entry
  * Otherwise, return ip_port_id_t where ip & port_id == 0 (invalid translation, timeout)
  */
-ip_port_id_t incoming_translation(nat_table_t *nat_table, ip_port_id_t nat, ip_port_id_t external) {
+ip_port_id_t incoming_translation(nat_table_t *nat_table, uint8_t proto, ip_port_id_t nat, ip_port_id_t external, bool tcp_fin, bool tcp_ack) {
     char nat_key[30];
     int table_idx;
     time_t cur_time = time(NULL);
@@ -337,16 +297,34 @@ ip_port_id_t incoming_translation(nat_table_t *nat_table, ip_port_id_t nat, ip_p
         return error_ip_port_id();
     } else if (cur_time - nat_table->table[table_idx].last_used >= ENTRY_TIMEOUT) {
         // if timed out, remove entry and return error
-        remove_entry_internal(nat_table, table_idx);
+        remove_entry(nat_table, table_idx);
         return error_ip_port_id();
     }
 
-    nat_table->table[table_idx].last_used = cur_time;
-    ip_port_id_t output = nat_table->table[table_idx].internal;
+    nat_entry_t *entry = &nat_table->table[table_idx];
+    entry->last_used = cur_time;
+    ip_port_id_t output = entry->internal;
+
+    // check for tcp termination sequuence and update state/remove entry (if applicable)
+    if (proto == IPPROTO_TCP) {
+        if (entry->tcp_state == NONE && tcp_fin) {
+            entry->tcp_state = FIN1;
+        } else if (entry->tcp_state == FIN1 && tcp_ack) {
+            entry->tcp_state = ACK1;
+        }
+
+        if (entry->tcp_state == ACK1 && tcp_fin) {
+            entry->tcp_state = FIN2;
+        } else if (entry->tcp_state == FIN2 && tcp_ack) {
+            entry->tcp_state = DONE;
+            remove_entry(nat_table, table_idx);
+        }
+    }
 
     return output;
 }
 
+/*
 void test_nat_table() {
     // init table
     nat_table_t test_table;
@@ -412,3 +390,4 @@ void test_nat_table() {
 
     printf("Tests completed\n");
 }
+*/
