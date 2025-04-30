@@ -37,7 +37,7 @@ void ip_to_mac(unsigned char *mac, uint32_t ip) {
     if (matched != 6) {
         printf("matched: %d\n", matched);
         perror("ip_to_mac: sscanf error");
-        exit(1);
+        _exit(1);
     }
 }
 

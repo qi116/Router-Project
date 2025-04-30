@@ -193,6 +193,121 @@ void ping_sock(char *host) {
 
 }
 
+void print_nat() {
+    char q[128];
+    printf("Print NAT Table \n");
+    puts("  1 - UDP");
+    puts("  2 - TCP");
+    puts("  3 - ICMP");
+    printf("NAT Table number: ");
+    fgets(q, sizeof(q), stdin);
+    nat_table_t table = udp_table;
+    if(q[0] == '1') {
+        printf("UDP NAT Table: \n");
+        table = udp_table;
+    }
+    else if(q[0] == '2') {
+        printf("TCP NAT Table: \n");
+        table = tcp_table;
+    }
+    else if(q[0] == '3') {
+        printf("ICMP NAT Table: \n");
+        table = icmp_table;
+    }
+    else {
+        printf("Invalid table number\n");
+        return;
+    }
+    print_nat_table(&table);
+}
+
+void delete_element() {
+    // Get table
+    char q[128];
+    printf("Pick a NAT table to delete from\n");
+    puts("  1 - UDP");
+    puts("  2 - TCP");
+    puts("  3 - ICMP");
+    printf("NAT Table number: ");
+    fgets(q, sizeof(q), stdin);
+
+    nat_table_t *table = &udp_table;
+    if(q[0] == '1') {
+        printf("UDP NAT Table \n");
+        table = &udp_table;
+    }
+    else if(q[0] == '2') {
+        printf("TCP NAT Table \n");
+        table = &tcp_table;
+    }
+    else if(q[0] == '3') {
+        printf("ICMP NAT Table \n");
+        table = &icmp_table;
+    }
+    else {
+        printf("Invalid table number\n");
+        return;
+    }
+
+    // Get index
+    printf("Index to remove: ");
+    char ind[5]; 
+    fgets(ind, sizeof(ind), stdin);
+    ind[strcspn(ind, "\n")] = 0;
+
+    int ind_num;
+    char *endptr;
+
+
+    ind_num = strtol(ind, &endptr, 10);
+    // Check if conversion was valid
+    if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
+        printf("Invalid index!!\n");
+        return;
+    }
+    printf("Table size: %d\n", table->active_entries);
+    int out = remove_entry(table, ind_num);
+    if (out == -1) {
+        printf("Entry does not exist\n");
+       
+    }
+    else {
+        printf("Successfully removed element at index: %d\n", ind_num);
+    }
+}
+
+void reset_nat() {
+    // Get table
+    char q[128];
+    printf("Pick a NAT table to reset\n");
+    puts("  1 - UDP");
+    puts("  2 - TCP");
+    puts("  3 - ICMP");
+    printf("NAT Table number: ");
+    fgets(q, sizeof(q), stdin);
+
+    nat_table_t *table = &udp_table;
+    if(q[0] == '1') {
+        printf("UDP NAT Table \n");
+        table = &udp_table;
+    }
+    else if(q[0] == '2') {
+        printf("TCP NAT Table \n");
+        table = &tcp_table;
+    }
+    else if(q[0] == '3') {
+        printf("ICMP NAT Table \n");
+        table = &icmp_table;
+    }
+    else {
+        printf("Invalid table number\n");
+        return;
+    }
+    pthread_mutex_lock(&int_lock);
+    init_nat_table(table); //resets the nat table.
+    pthread_mutex_unlock(&int_lock);
+}
+
 void *management_cli(void *) {
     char q[128];
     puts("Management application - Type 'exit' to exit");
@@ -224,86 +339,14 @@ void *management_cli(void *) {
             // ping("8.8.8.8");
         }
         else if (q[0] == '3') {
-            printf("Print NAT Table \n");
-            puts("  1 - UDP");
-            puts("  2 - TCP");
-            puts("  3 - ICMP");
-            printf("NAT Table number: ");
-            fgets(q, sizeof(q), stdin);
-            nat_table_t table = udp_table;
-            if(q[0] == '1') {
-                printf("UDP NAT Table: \n");
-                table = udp_table;
-            }
-            else if(q[0] == '2') {
-                printf("TCP NAT Table: \n");
-                table = tcp_table;
-            }
-            else if(q[0] == '3') {
-                printf("ICMP NAT Table: \n");
-                table = icmp_table;
-            }
-            else {
-                printf("Invalid table number\n");
-                continue;
-            }
-            print_nat_table(&table);
+            print_nat();
         }
         else if (q[0] == '4') {
-            // Get table
-            printf("Pick a NAT table to delete from\n");
-            puts("  1 - UDP");
-            puts("  2 - TCP");
-            puts("  3 - ICMP");
-            printf("NAT Table number: ");
-            fgets(q, sizeof(q), stdin);
-
-            nat_table_t *table = &udp_table;
-            if(q[0] == '1') {
-                printf("UDP NAT Table \n");
-                table = &udp_table;
-            }
-            else if(q[0] == '2') {
-                printf("TCP NAT Table \n");
-                table = &tcp_table;
-            }
-            else if(q[0] == '3') {
-                printf("ICMP NAT Table \n");
-                table = &icmp_table;
-            }
-            else {
-                printf("Invalid table number\n");
-                continue;
-            }
-
-            // Get index
-            printf("Index to remove: ");
-            char ind[5]; 
-            fgets(ind, sizeof(ind), stdin);
-            ind[strcspn(ind, "\n")] = 0;
-
-            int ind_num;
-            char *endptr;
-
-
-            ind_num = strtol(ind, &endptr, 10);
-            // Check if conversion was valid
-            if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
-                printf("Invalid index!!\n");
-                continue;
-            }
-            printf("Table size: %d\n", table->active_entries);
-            int out = remove_entry(table, ind_num);
-            if (out == -1) {
-                printf("Entry does not exist\n");
-               
-            }
-            else {
-                printf("Successfully removed element at index: %d\n", ind_num);
-            }
-
+            delete_element();
         }
-        
+        else if (q[0] == '5') {
+            reset_nat();
+        }
         else if (strstr(q, "help")) { print_help(); }
         else
         if (strstr(q, "exit")) { puts("Goodbye"); exit_router(); break; }

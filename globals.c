@@ -72,7 +72,7 @@ void exit_router() {
     close(insocket);
     close(outsocket);
     // exit the program
-     exit(0);
+    _exit(0);
 }
 
 struct lease_entry ip_pool[IP_POOL_SIZE];
