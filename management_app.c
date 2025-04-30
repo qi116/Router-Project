@@ -2,6 +2,10 @@
 
 #include <netinet/ip.h>  // For struct iphdr
 #include <termios.h>
+#include <pthread.h>
+
+// Define max macro
+#define max(a, b) ((a) > (b) ? (a) : (b))
 
 void print_help(void) {
     puts("Available commands:");
@@ -18,15 +22,22 @@ void print_help(void) {
 }
 
 void print_stats(void) {
-    /* Nice demo on how to exit loop using key press
-    https://stackoverflow.com/questions/9506198/how-to-exit-a-while-loop-with-a-keystroke-in-c
-    */
-
     printf("Showing Router statistics for a few seconds:\n");
 
-    for (int i = 0; i < 5; i++) {
+    float max_incoming_rate = 0.0;
+    float max_outgoing_rate = 0.0;
+    uint64_t max_total_incoming_bytes = 0;
+    uint64_t max_total_outgoing_bytes = 0;
+    uint64_t max_total_incoming_packets = 0;
+    uint64_t max_total_outgoing_packets = 0;
+
+    printf("Gathering router statistics:\n");
+    for (int i = 0; i < 10; i++) {
+        pthread_mutex_lock(&(packet_data_incoming.lock));
+        pthread_mutex_lock(&(packet_data_outgoing.lock));
+
         if (time(NULL) - packet_data_incoming.start_window_time >= DATA_WINDOW_SIZE) {
-            packet_data_incoming.previous_rate = packet_data_incoming.byte_count / DATA_WINDOW_SIZE;
+            packet_data_incoming.previous_rate = (packet_data_incoming.byte_count * 8) / DATA_WINDOW_SIZE; // Convert bytes to bits
             packet_data_incoming.start_window_time = time(NULL);
             packet_data_incoming.total_bytes += packet_data_incoming.byte_count;
             packet_data_incoming.total_packets += packet_data_incoming.packet_count;
@@ -35,25 +46,32 @@ void print_stats(void) {
         }
 
         if (time(NULL) - packet_data_outgoing.start_window_time >= DATA_WINDOW_SIZE) {
-            packet_data_outgoing.previous_rate = packet_data_outgoing.byte_count / DATA_WINDOW_SIZE;
+            packet_data_outgoing.previous_rate = (packet_data_outgoing.byte_count * 8) / DATA_WINDOW_SIZE; // Convert bytes to bits
             packet_data_outgoing.start_window_time = time(NULL);
             packet_data_outgoing.total_bytes += packet_data_outgoing.byte_count;
             packet_data_outgoing.total_packets += packet_data_outgoing.packet_count;
             packet_data_outgoing.byte_count = 0;
             packet_data_outgoing.packet_count = 0;
         }
+        max_incoming_rate = max(max_incoming_rate, (float)packet_data_incoming.previous_rate / 1000.0); // Convert to Kbps
+        max_outgoing_rate = max(max_outgoing_rate, (float)packet_data_outgoing.previous_rate / 1000.0); // Convert to Kbps
+        max_total_incoming_bytes = max(max_total_incoming_bytes, packet_data_incoming.total_bytes);
+        max_total_outgoing_bytes = max(max_total_outgoing_bytes, packet_data_outgoing.total_bytes);
+        max_total_incoming_packets = max(max_total_incoming_packets, packet_data_incoming.total_packets);
+        max_total_outgoing_packets = max(max_total_outgoing_packets, packet_data_outgoing.total_packets);
+        pthread_mutex_unlock(&(packet_data_incoming.lock));
+        pthread_mutex_unlock(&(packet_data_outgoing.lock));
 
-        printf("\nRouter incoming data rate: %d bytes/s \n", packet_data_incoming.previous_rate);
-        printf("Router outgoing data rate: %d bytes/s \n", packet_data_outgoing.previous_rate);
-        printf("Total incoming data: %lu bytes \n", (unsigned long)packet_data_incoming.total_bytes);
-        printf("Total outgoing data: %lu bytes \n", (unsigned long)packet_data_outgoing.total_bytes);
-        printf("Total incoming packets: %lu \n", (unsigned long)packet_data_incoming.total_packets);
-        printf("Total outgoing packets: %lu \n\n", (unsigned long)packet_data_outgoing.total_packets);
-
-        printf("Press any key to exit or wait to refresh stats...\n");
-
-        sleep(1);  // Wait 1 second
+        usleep(200000);
     }
+
+    printf("Aggregate Statistics:\n");
+    printf("Max incoming data rate: %.2f Kbps\n", max_incoming_rate);
+    printf("Max outgoing data rate: %.2f Kbps\n", max_outgoing_rate);
+    printf("Total incoming data: %lu bytes\n", max_total_incoming_bytes);
+    printf("Total outgoing data: %lu bytes\n", max_total_outgoing_bytes);
+    printf("Total incoming packets: %lu\n", max_total_incoming_packets);
+    printf("Total outgoing packets: %lu\n", max_total_outgoing_packets);
 }
 
 void print_dhcp_table(void) {
