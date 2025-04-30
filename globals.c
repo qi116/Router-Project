@@ -27,7 +27,7 @@ int outsocket;
 
 // shared variables for hash table
 uint32_t public_ip;  // TODO - update with public ip of router
-
+uint32_t internal_ip;
 uint32_t subnet_mask = 0x000F;  // suffix set to last octet (/8)
 unsigned char gateway_mac[6];
 unsigned char external_mac[6];
@@ -62,13 +62,15 @@ void initialize_ip_index_queue() {
         struct in_addr new_ip;
         new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i);
 
-        // Skip the internal IP address
-        if (ntohl(new_ip.s_addr) == ntohl(INTERNAL_IP)) { // Compare in host byte order
+        // Check if the current IP is the internal IP
+        if (ntohl(new_ip.s_addr) == ntohl(INTERNAL_IP)) {
             printf("Skipping internal IP: %s\n", inet_ntoa(new_ip));
             continue;
         }
         enqueue(ip_index_queue, i);
     }
+
+    // If the internal IP was skipped, ensure 10.0.0.1 (or the first IP) is at the front of the queue
 }
 
 
