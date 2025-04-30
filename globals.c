@@ -8,9 +8,15 @@
 #include "hash.h"
 #include <string.h>
 #include <ctype.h>
+#include "hash.h"
+#include <string.h>
+#include <ctype.h>
 
 #include "hash.h"
 #include "queue.h"
+
+#include <pthread.h>
+#include <string.h>
 
 #include <pthread.h>
 #include <string.h>
@@ -21,7 +27,7 @@ int outsocket;
 
 // shared variables for hash table
 uint32_t public_ip;  // TODO - update with public ip of router
-uint32_t internal_ip;
+
 uint32_t subnet_mask = 0x000F;  // suffix set to last octet (/8)
 unsigned char gateway_mac[6];
 unsigned char external_mac[6];
@@ -57,8 +63,9 @@ void initialize_ip_index_queue() {
         struct in_addr new_ip;
         new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i);
 
-        // Check if the current IP is the internal IP
-        if (ntohl(new_ip.s_addr) == ntohl(INTERNAL_IP)) {
+        // Skip the internal IP address
+        printf("Checking IP: %s\n", inet_ntoa(new_ip));
+        if ((new_ip.s_addr) == htonl((INTERNAL_IP))) { // Compare in host byte order
             printf("Skipping internal IP: %s\n", inet_ntoa(new_ip));
             continue;
         }
@@ -161,7 +168,7 @@ struct lease_entry * ip_pool;
 void parse_config(const char *filename) {
 
     // TODO - this currently sets the internal interface IP
-    INTERNAL_IP = htonl(0x0A000001); // Ensure default is in network byte order
+    INTERNAL_IP = htonl(0x0A000001);
 
     FILE *file = fopen(filename, "r");
     if (file) {
@@ -192,10 +199,7 @@ void parse_config(const char *filename) {
             } else if (strcmp(key, "entry_timeout") == 0) {
                 ENTRY_TIMEOUT = atoi(value);
             } else if (strcmp(key, "internal_ip") == 0) {
-                uint32_t temp_ip;
-                if (inet_pton(AF_INET, value, &temp_ip) == 1) {
-                    INTERNAL_IP = temp_ip; // Already in network byte order
-                } else {
+                if (inet_pton(AF_INET, value, &INTERNAL_IP) != 1) {
                     fprintf(stderr, "Invalid IP format, using default: %s\n", value);
                     break;
                 }
@@ -229,7 +233,8 @@ void parse_config(const char *filename) {
     } else {
         printf("INTERNAL_IP: (Invalid or not configured)\n");
     }
-    // INTERNAL_IP is already in network byte order, no need to convert again
+    // MAKE SURE TO KEEP IN NETWORK BYTE ORDER
+    INTERNAL_IP = ntohl(INTERNAL_IP);
 
 }
 

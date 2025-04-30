@@ -69,6 +69,7 @@ int main() {
     printf("Parsed the config file and initalized global variables\n");
     set_ip(INT_INTERFACE, (INTERNAL_IP));
     printf("Set the internal IP address of the router\n");
+
     
 
     // init the hash tables
