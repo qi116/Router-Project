@@ -378,7 +378,7 @@ ip_port_id_t incoming_translation(nat_table_t *nat_table, uint8_t proto, ip_port
     if (table_idx == -1 || (!ip_port_id_equal(nat_table->table[table_idx].external, external) && !nat_table->table[table_idx].port_forwarding)) {
         // if invalid translation, return error
         return error_ip_port_id();
-    } else if (cur_time - nat_table->table[table_idx].last_used >= ENTRY_TIMEOUT) {
+    } else if (cur_time - nat_table->table[table_idx].last_used >= ENTRY_TIMEOUT && !nat_table->table[table_idx].port_forwarding) {
         // if timed out, remove entry and return error
         remove_entry(nat_table, table_idx);
         return error_ip_port_id();
