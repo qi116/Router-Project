@@ -147,6 +147,7 @@ void *incoming_nat(void *args) {
     memset(&packet_data_incoming, 0, sizeof(packet_data_incoming));
     pthread_mutex_init(&(packet_data_incoming.lock), NULL);
 
+    packet_data_incoming.lock = (pthread_mutex_t)PTHREAD_MUTEX_INITIALIZER;
 
     // repeatedly reads next packet from the internet
     while (true) {
@@ -156,6 +157,9 @@ void *incoming_nat(void *args) {
             perror("recvfrom error");
             exit_router_err();
         }
+
+
+        pthread_mutex_lock(&(packet_data_incoming.lock));
 
         // displays the initial pakcet
         // display_packet(buff);
@@ -174,7 +178,7 @@ void *incoming_nat(void *args) {
             packet_data_incoming.byte_count = 0;
             packet_data_incoming.packet_count = 0;
         }
-        // pthread_mutex_unlock(&(packet_data_incoming.lock));
+        pthread_mutex_unlock(&(packet_data_incoming.lock));
 
         // sanity check ethernet MAC address (maybe)
 
@@ -345,11 +349,10 @@ void *outgoing_nat(void *args) {
     pthread_mutex_init(&(packet_data_outgoing.lock), NULL);
 
     while (true) {
-        //pthread_mutex_lock(&int_lock);
         
         int len = recvfrom(insocket, buff, ETH_FRAME_LEN, 0, (struct sockaddr *)&saddr, (socklen_t *)&saddr_len);
 
-        // pthread_mutex_lock(&(packet_data_outgoing.lock));
+        pthread_mutex_lock(&(packet_data_outgoing.lock));
         packet_data_outgoing.packet_count++;
         packet_data_outgoing.byte_count += len;
 
@@ -361,7 +364,7 @@ void *outgoing_nat(void *args) {
             packet_data_outgoing.byte_count = 0;
             packet_data_outgoing.packet_count = 0;
         }
-        // pthread_mutex_unlock(&(packet_data_outgoing.lock));
+        pthread_mutex_unlock(&(packet_data_outgoing.lock));
 
         if (len < 0) {
             perror("recvfrom error");

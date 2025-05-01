@@ -34,6 +34,10 @@ pthread_mutex_t int_lock;
 
 Queue *ip_index_queue = NULL;  // Queue for IP assignment
 
+
+/**
+ * @brief Initializes the IP pool with a range of IP addresses
+ */
 void initialize_ip_index_queue() {
     ip_index_queue = createQueue();
     if (ip_index_queue == NULL) {
@@ -45,25 +49,30 @@ void initialize_ip_index_queue() {
     }
 }
 
+
+/**
+ * @brief Initializes the IP pool with a range of IP addresses
+ * Not to be confused with initalize_ip_index_queue(), this will populate the ip table 
+ * that corresponds to give MAC addresses
+ */
 void initialize_ip_pool() {
     struct in_addr base_ip;
     inet_aton(IP_POOL_START, &base_ip);  // starting ip converted to binary form and put into base_ip
     for (int i = 0; i < IP_POOL_SIZE; i++) {
         struct in_addr new_ip;
-        new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i);  // initial IP address incremented by i
-        strcpy(ip_pool[i].ip_addr, inet_ntoa(new_ip));     // converts to a human readable string
-        ip_pool[i].mac_addr[0] = '\0';                     // Mark as unused
-        ip_pool[i].lease_expiry = 0;                       // Initialize lease expiry
+        new_ip.s_addr = htonl(ntohl(base_ip.s_addr) + i); // initial IP address incremented by i
+        strcpy(ip_pool[i].ip_addr, inet_ntoa(new_ip)); // converts to a human readable string
+        ip_pool[i].mac_addr[0] = '\0'; // Mark as unused
+        ip_pool[i].lease_expiry = 0; // Initialize lease expiry
     }
     initialize_ip_index_queue();
     dequeue(ip_index_queue);
-    // next_available_ip += 1; // Ensures we start with 10.0.0.1 first
 }
 
 /**
- * Exits the program and closes the router
+ * @brief Cleans up the router by disabling the firewall and closing sockets
+ * let this function finish before fully exiting program
  */
-
 void exit_router() {
     printf("\nCleaning up firewalls and exiting. One second...\n");
     // disable the firewall
@@ -76,9 +85,8 @@ void exit_router() {
 }
 
 /**
-* Also exits the router, but gives error message.
-*/
-
+ * @brief Cleans up the router on error
+ */
 void exit_router_err() {
     printf("\nExiting router unexpectedly.\n");
     printf("\nCleaning up firewalls and exiting. One second...\n");

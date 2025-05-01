@@ -12,7 +12,7 @@
 #define EXT_INTERFACE "enp0s8"
 #define INT_INTERFACE "enp0s9"
 
-#define DATA_WINDOW_SIZE 1 // 1 second window size for data rate calculation
+#define DATA_WINDOW_SIZE 1 // 0.5 second window size for data rate calculation
 
 extern int insocket;
 extern int outsocket;

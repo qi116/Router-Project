@@ -26,7 +26,7 @@
 #define DHCP_ACK 5
 #define DHCP_NAK 6
 
-#define DHCP_MAGIC_COOKIE 0x63825363
+#define DHCP_MAGIC_COOKIE 0x63825363 // Magic cookie for DHCP
 
 
 struct dhcp_packet {
@@ -45,7 +45,7 @@ struct dhcp_packet {
 };
 
 extern int next_available_ip;
-extern hashmap_t mac_to_ip_map;
+extern hashmap_t mac_to_ip_map; // mapping for MAC address to IP
 
 char* assign_ip(char *mac);
 void format_mac_address(const uint8_t *mac, char *mac_str, size_t mac_str_size);
@@ -56,4 +56,4 @@ void print_hex(const char *buffer, int len);
 void print_mac_address(uint8_t *mac);
 extern void* handle_dhcp_server();
 
-#endif // DHCP_SERVER_H
+#endif

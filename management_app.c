@@ -2,6 +2,10 @@
 
 #include <netinet/ip.h>  // For struct iphdr
 #include <termios.h>
+#include <pthread.h>
+
+
+#define max(a, b) ((a) > (b) ? (a) : (b)) // max macro
 
 void print_help(void) {
     puts("Available commands:");
@@ -14,20 +18,30 @@ void print_help(void) {
     puts("  6 - Show router statistics");
     puts("  7 - Port Forwarding settings");
     puts("  exit - Exit the router");
-
-    // Add more commands as needed
 }
 
+
+/**
+ * @brief This function prints the router statistics for data rate and total bytes.
+ */
 void print_stats(void) {
-    /* Nice demo on how to exit loop using key press
-    https://stackoverflow.com/questions/9506198/how-to-exit-a-while-loop-with-a-keystroke-in-c
-    */
 
     printf("Showing Router statistics for a few seconds:\n");
 
-    for (int i = 0; i < 5; i++) {
+    float max_incoming_rate = 0.0;
+    float max_outgoing_rate = 0.0;
+    uint64_t max_total_incoming_bytes = 0;
+    uint64_t max_total_outgoing_bytes = 0;
+    uint64_t max_total_incoming_packets = 0;
+    uint64_t max_total_outgoing_packets = 0;
+
+    printf("Gathering router statistics:\n");
+    for (int i = 0; i < 10; i++) {
+        pthread_mutex_lock(&(packet_data_incoming.lock));
+        pthread_mutex_lock(&(packet_data_outgoing.lock));
+
         if (time(NULL) - packet_data_incoming.start_window_time >= DATA_WINDOW_SIZE) {
-            packet_data_incoming.previous_rate = packet_data_incoming.byte_count / DATA_WINDOW_SIZE;
+            packet_data_incoming.previous_rate = (packet_data_incoming.byte_count * 8) / DATA_WINDOW_SIZE; // Convert bytes to bits
             packet_data_incoming.start_window_time = time(NULL);
             packet_data_incoming.total_bytes += packet_data_incoming.byte_count;
             packet_data_incoming.total_packets += packet_data_incoming.packet_count;
@@ -36,26 +50,38 @@ void print_stats(void) {
         }
 
         if (time(NULL) - packet_data_outgoing.start_window_time >= DATA_WINDOW_SIZE) {
-            packet_data_outgoing.previous_rate = packet_data_outgoing.byte_count / DATA_WINDOW_SIZE;
+            packet_data_outgoing.previous_rate = (packet_data_outgoing.byte_count * 8) / DATA_WINDOW_SIZE; // Convert bytes to bits
             packet_data_outgoing.start_window_time = time(NULL);
             packet_data_outgoing.total_bytes += packet_data_outgoing.byte_count;
             packet_data_outgoing.total_packets += packet_data_outgoing.packet_count;
             packet_data_outgoing.byte_count = 0;
             packet_data_outgoing.packet_count = 0;
         }
+        max_incoming_rate = max(max_incoming_rate, (float)packet_data_incoming.previous_rate / 1000.0); // Convert to Kbps
+        max_outgoing_rate = max(max_outgoing_rate, (float)packet_data_outgoing.previous_rate / 1000.0); // Convert to Kbps
+        max_total_incoming_bytes = max(max_total_incoming_bytes, packet_data_incoming.total_bytes);
+        max_total_outgoing_bytes = max(max_total_outgoing_bytes, packet_data_outgoing.total_bytes);
+        max_total_incoming_packets = max(max_total_incoming_packets, packet_data_incoming.total_packets);
+        max_total_outgoing_packets = max(max_total_outgoing_packets, packet_data_outgoing.total_packets);
+        pthread_mutex_unlock(&(packet_data_incoming.lock));
+        pthread_mutex_unlock(&(packet_data_outgoing.lock));
 
-        printf("\nRouter incoming data rate: %d bytes/s \n", packet_data_incoming.previous_rate);
-        printf("Router outgoing data rate: %d bytes/s \n", packet_data_outgoing.previous_rate);
-        printf("Total incoming data: %lu bytes \n", (unsigned long)packet_data_incoming.total_bytes);
-        printf("Total outgoing data: %lu bytes \n", (unsigned long)packet_data_outgoing.total_bytes);
-        printf("Total incoming packets: %lu \n", (unsigned long)packet_data_incoming.total_packets);
-        printf("Total outgoing packets: %lu \n\n", (unsigned long)packet_data_outgoing.total_packets);
-
-        printf("Press any key to exit or wait to refresh stats...\n");
-
-        sleep(1);  // Wait 1 second
+        usleep(200000);
     }
+
+    printf("Aggregate Statistics:\n");
+    printf("Max incoming data rate: %.2f Kbps\n", max_incoming_rate);
+    printf("Max outgoing data rate: %.2f Kbps\n", max_outgoing_rate);
+    printf("Total incoming data: %lu bytes\n", max_total_incoming_bytes);
+    printf("Total outgoing data: %lu bytes\n", max_total_outgoing_bytes);
+    printf("Total incoming packets: %lu\n", max_total_incoming_packets);
+    printf("Total outgoing packets: %lu\n", max_total_outgoing_packets);
 }
+
+
+/**
+ * @brief prints actvei elements in dhcp table with corresponding mac address and IP
+ */
 
 void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
@@ -75,14 +101,11 @@ void print_dhcp_table(void) {
     printf("|-----|-------------------|----------------|-----------------------------|\n");
 }
 
-/*
-Indexing:
-0 -> print all 3 nat tables
-1 -> tcp
-2 -> udp
-3 -> icmp
-*/
 
+/**
+ * @brief prints the nat table with all active entries
+ * @param nat_table pointer to the nat table
+ */
 void print_nat_table(nat_table_t *nat_table) {
     time_t cur_time = time(NULL);
 
@@ -138,10 +161,14 @@ void print_nat_table(nat_table_t *nat_table) {
     printf("-------------------------------------------------------------------------------------------------------------------------------\n");
     printf("Dumped %d entries:\n", nat_table->active_entries);
 }
-/*
-    Takes an ip as a string. Like "8.8.8.8" or host name like "www.google.com"
-    Be careful! Code injection vulnerability...
-*/
+
+
+/**
+ * @brief pings the given host using the system ping command
+ * @param nat_table pointer to the nat table
+ * Takes an ip as a string. Like "8.8.8.8" or host name like "www.google.com"
+ * Be careful! Code injection vulnerability...
+ */
 void ping(char *host) {
     char command[64];
     snprintf(command, sizeof(command), "ping -c 1 %s", host);
@@ -154,7 +181,12 @@ void ping(char *host) {
 
 #define PING_PKT_SIZE 64
 
-// Checksum calculation
+/**
+ * @brief Calculate the checksum of a packet
+ * @param b Pointer to the packet
+ * @param len Length of the packet
+ * @return Checksum value
+ */
 unsigned short checksum(void *b, int len) {
     unsigned short *buf = b;
     unsigned int sum = 0;
@@ -165,6 +197,10 @@ unsigned short checksum(void *b, int len) {
     return ~sum;
 }
 
+/**
+ * @brief Ping a host using raw sockets
+ * @param host Hostname or IP address to ping
+ */
 void ping_sock(char *host) {
     int sock;
     struct sockaddr_in addr;
@@ -259,6 +295,10 @@ void ping_sock(char *host) {
     close(sock);
 }
 
+/**
+ * @brief Print the NAT table based on user input
+ * @param nat_table Pointer to the NAT table
+ */
 void print_nat() {
     char q[128];
     printf("Print NAT Table \n");
@@ -284,6 +324,10 @@ void print_nat() {
     print_nat_table(table);
 }
 
+/*
+* @brief Safely remove an entry from the NAT table
+* 
+*/
 void delete_element() {
     // Get table
     char q[128];
@@ -313,19 +357,20 @@ void delete_element() {
     printf("Index to remove: ");
     char ind[5];
     fgets(ind, sizeof(ind), stdin);
-    ind[strcspn(ind, "\n")] = 0;
 
+    // Need to do some string to long conversion
+    ind[strcspn(ind, "\n")] = 0;
     int ind_num;
     char *endptr;
-
     ind_num = strtol(ind, &endptr, 10);
+
     // Check if conversion was valid
     if (endptr == ind || *endptr != '\0' || ind_num >= 200 || ind_num < 0) {
         printf("Invalid index!!\n");
         return;
     }
     printf("Table size: %d\n", table->active_entries);
-    int out = remove_entry(table, ind_num);
+    int out = remove_entry(table, ind_num); // remove_entry returns or say if unsucessful
     if (out == -1) {
         printf("Entry does not exist\n");
 
@@ -334,6 +379,10 @@ void delete_element() {
     }
 }
 
+
+/**
+ * @brief CLI to reset the NAT table (delete all entries) based on user input
+ */
 void reset_nat() {
     // Get table
     char q[128];
