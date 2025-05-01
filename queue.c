@@ -5,19 +5,6 @@ Taken from here:
 https://www.geeksforgeeks.org/queue-linked-list-implementation/ 
 */
 
-// // Define a node in the linked list
-// typedef struct Node {
-//     int data;
-//     struct Node* next;
-// } Node;
-
-//  // Define the queue structure
-// typedef struct {
-//     Node* front; // Points to the front of the queue
-//     Node* rear;  // Points to the rear of the queue
-//     int size; // Current size of the queue
-// } Queue;
-
 // Initialize an empty queue
  Queue* createQueue() {
      Queue* queue = (Queue*)malloc(sizeof(Queue));

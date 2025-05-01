@@ -19,9 +19,6 @@
 #include "globals.h"
 #include "hash.h"
 
-// int main() {
-//     test_nat_table();
-// }
 
 /**
  * Helper function to translate an ip_port_id_t to a string of format [ip]:[port or id] used for hashing

@@ -250,6 +250,9 @@ void init_gateway_mac() {
     memcpy(gateway_mac, mac, 6);
 }
 
+/**
+ * Prevents packet offloading
+ */
 int disable_gso_gro_tso(const char *iface) {
     int sock = socket(AF_INET, SOCK_DGRAM, 0);
     if (sock < 0) {
@@ -349,6 +352,9 @@ void get_set_ip_test() {
     printf("The ip address is %s\n", inet_ntoa(in));
 }
 
+/**
+ * To disable TCP resets
+ */
 void init_firewalls() {
     system("ufw reset");
     system("ufw default allow outgoing");
@@ -357,6 +363,9 @@ void init_firewalls() {
     system("ufw enable");
 }
 
+/**
+ * Mutexes for preventing race conditions
+ */
 void init_socket_locks() {
     if (pthread_mutex_init(&ext_lock, NULL) != 0) {
         perror("mutex");

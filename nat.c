@@ -759,24 +759,3 @@ void test_tcp_checksum() {
 
     return;
 }
-
-// int main() {
-//     int insocket = init_raw_socket(true);
-//     int outsocket = init_raw_socket(false);
-
-//     pthread_t nat_incoming_thread;
-//     pthread_t nat_outgoing_thread;
-
-//     nat_args incoming_args = {insocket, outsocket};
-//     nat_args outgoing_args = {insocket, outsocket};
-
-//     if (pthread_create(&nat_incoming_thread, NULL, incoming_nat, (void*)&incoming_args) != 0) { // Create thread 1
-//         printf("Error creating thread 1\n");
-//         exit(1);
-//     }
-//     if (pthread_create(&nat_outgoing_thread, NULL, outgoing_nat, (void*)&outgoing_args) != 0) { // Create thread 1
-//         printf("Error creating thread 1\n");
-//         exit(1);
-//     }
-//     pthread_join(nat_incoming_thread, NULL);
-// }
