@@ -16,6 +16,7 @@ void print_help(void) {
     puts("  4 - Remove element from NAT table");
     puts("  5 - Reset NAT table");
     puts("  6 - Show router statistics");
+    puts("  7 - Port Forwarding settings");
     puts("  exit - Exit the router");
 }
 
@@ -117,7 +118,7 @@ void print_nat_table(nat_table_t *nat_table) {
         if (nat_table->table[i].active) {
             nat_entry_t entry = nat_table->table[i];
 
-            if (cur_time - entry.last_used >= ENTRY_TIMEOUT) {
+            if (cur_time - entry.last_used >= ENTRY_TIMEOUT && !nat_table->table[i].port_forwarding) {
                 // if timed out, remove entry and continue
                 remove_entry(nat_table, i);
                 continue;
@@ -411,11 +412,48 @@ void reset_nat() {
     pthread_mutex_unlock(&int_lock);
 }
 
-/**
- * @brief Management CLI thread function
- * @param pointer for thread to to take control
- * @return NULL
- */
+void port_forward_option() {
+    char q[128];
+    printf("Pick an regarding Port Forwarding\n");
+    puts("  1 - Add an new entry");
+    puts("  2 - Remove an entry");
+    // puts("  3 - ICMP");
+    printf("NAT Table number: ");
+    fgets(q, sizeof(q), stdin);
+    switch (q[0]) {
+        case '1':
+            ip_port_id_t ipit;
+            uint16_t port;
+            char c;
+            
+            printf("Provide the internal IP address of the host: ");
+            fgets(q, sizeof(q), stdin);
+            // TODO - stores the IP address
+            ipit.ip = htonl(inet_addr(q)); 
+            printf("Provide the internal port of the host: ");
+            scanf("%hu", &ipit.port_id);
+            scanf("%c", &c);
+            // TODO - store the internal port used by the host
+            printf("Provide the external port to forward: ");
+            // fgets(q, sizeof(q), stdin);
+            scanf("%hu", &port);
+            scanf("%c", &c);
+
+            // TOdO - store the public port for later usage
+
+            // TODO - add the entry into the nat table, enabling port-forwarding
+            add_entry_pf(&tcp_table, IPPROTO_TCP, ipit, ipit, port);
+            add_entry_pf(&udp_table, IPPROTO_UDP, ipit, ipit, port);
+            add_entry_pf(&icmp_table, IPPROTO_ICMP, ipit, ipit, port);
+            break;
+        case '2':
+            break;
+        default:
+            printf("Invalid option. Back to main menu.\n");
+            return;
+    }
+}
+
 void *management_cli(void *) {
     char q[128];
     puts("Management application - Type 'exit' to exit");
@@ -451,6 +489,8 @@ void *management_cli(void *) {
             reset_nat();
         } else if (q[0] == '6') {
             print_stats();
+        } else if (q[0] == '7') {
+            port_forward_option();
         } else if (strstr(q, "help")) {
             print_help();
         } else if (strstr(q, "exit")) {

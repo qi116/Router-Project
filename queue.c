@@ -134,6 +134,48 @@ uint16_t queue_pop(queue_t *queue) {
 }
 
 /**
+ * Removes specific entry in the queue if it exists
+ */
+
+bool queue_remove(queue_t *queue, uint16_t port) {
+    if (queue->size == 0) return 0;
+
+    queue->head %= MAX_QUEUE;
+    queue->tail %= MAX_QUEUE;
+
+    // int i = queue->head;
+    int found = -1;
+
+    // Search for the element
+    for (int count = 0; count < queue->size; count++) {
+        int index = (queue->head + count) % MAX_QUEUE;
+        if (queue->arr[index] == port) {
+            found = index;
+            break;
+        }
+    }
+
+    if (found == -1) {
+        return false; // Not found
+    }
+
+    // Shift elements left from found to tail
+    int next;
+    for (int count = 0; count < queue->size - 1; count++) {
+        int curr = (found + count) % MAX_QUEUE;
+        next = (curr + 1) % MAX_QUEUE;
+        if (next == queue->tail) break;
+        queue->arr[curr] = queue->arr[next];
+    }
+
+    // Update tail and size
+    queue->tail = (queue->tail - 1 + MAX_QUEUE) % MAX_QUEUE;
+    queue->size--;
+
+    return true;
+}
+
+/**
  * Returns value at head of queue, or 0 when empty
  */
 uint16_t queue_show(queue_t *queue) {

@@ -42,6 +42,7 @@ void init_queue(queue_t *);
 int queue_push(queue_t *, uint16_t);
 uint16_t queue_pop(queue_t *);
 uint16_t queue_show(queue_t *);
+bool queue_remove(queue_t *, uint16_t);
 void queue_test();
 
 #endif
