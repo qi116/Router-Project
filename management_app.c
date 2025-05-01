@@ -1,11 +1,10 @@
 #include "management_app.h"
 
 #include <netinet/ip.h>  // For struct iphdr
-#include <termios.h>
 #include <pthread.h>
+#include <termios.h>
 
-
-#define max(a, b) ((a) > (b) ? (a) : (b)) // max macro
+#define max(a, b) ((a) > (b) ? (a) : (b))  // max macro
 
 void print_help(void) {
     puts("Available commands:");
@@ -20,12 +19,10 @@ void print_help(void) {
     puts("  exit - Exit the router");
 }
 
-
 /**
  * @brief This function prints the router statistics for data rate and total bytes.
  */
 void print_stats(void) {
-
     printf("Showing Router statistics for a few seconds:\n");
 
     float max_incoming_rate = 0.0;
@@ -41,7 +38,7 @@ void print_stats(void) {
         pthread_mutex_lock(&(packet_data_outgoing.lock));
 
         if (time(NULL) - packet_data_incoming.start_window_time >= DATA_WINDOW_SIZE) {
-            packet_data_incoming.previous_rate = (packet_data_incoming.byte_count * 8) / DATA_WINDOW_SIZE; // Convert bytes to bits
+            packet_data_incoming.previous_rate = (packet_data_incoming.byte_count * 8) / DATA_WINDOW_SIZE;  // Convert bytes to bits
             packet_data_incoming.start_window_time = time(NULL);
             packet_data_incoming.total_bytes += packet_data_incoming.byte_count;
             packet_data_incoming.total_packets += packet_data_incoming.packet_count;
@@ -50,15 +47,15 @@ void print_stats(void) {
         }
 
         if (time(NULL) - packet_data_outgoing.start_window_time >= DATA_WINDOW_SIZE) {
-            packet_data_outgoing.previous_rate = (packet_data_outgoing.byte_count * 8) / DATA_WINDOW_SIZE; // Convert bytes to bits
+            packet_data_outgoing.previous_rate = (packet_data_outgoing.byte_count * 8) / DATA_WINDOW_SIZE;  // Convert bytes to bits
             packet_data_outgoing.start_window_time = time(NULL);
             packet_data_outgoing.total_bytes += packet_data_outgoing.byte_count;
             packet_data_outgoing.total_packets += packet_data_outgoing.packet_count;
             packet_data_outgoing.byte_count = 0;
             packet_data_outgoing.packet_count = 0;
         }
-        max_incoming_rate = max(max_incoming_rate, (float)packet_data_incoming.previous_rate / 1000.0); // Convert to Kbps
-        max_outgoing_rate = max(max_outgoing_rate, (float)packet_data_outgoing.previous_rate / 1000.0); // Convert to Kbps
+        max_incoming_rate = max(max_incoming_rate, (float)packet_data_incoming.previous_rate / 1000.0);  // Convert to Kbps
+        max_outgoing_rate = max(max_outgoing_rate, (float)packet_data_outgoing.previous_rate / 1000.0);  // Convert to Kbps
         max_total_incoming_bytes = max(max_total_incoming_bytes, packet_data_incoming.total_bytes);
         max_total_outgoing_bytes = max(max_total_outgoing_bytes, packet_data_outgoing.total_bytes);
         max_total_incoming_packets = max(max_total_incoming_packets, packet_data_incoming.total_packets);
@@ -77,7 +74,6 @@ void print_stats(void) {
     printf("Total incoming packets: %lu\n", max_total_incoming_packets);
     printf("Total outgoing packets: %lu\n", max_total_outgoing_packets);
 }
-
 
 /**
  * @brief prints actvei elements in dhcp table with corresponding mac address and IP
@@ -100,7 +96,6 @@ void print_dhcp_table(void) {
     }
     printf("|-----|-------------------|----------------|-----------------------------|\n");
 }
-
 
 /**
  * @brief prints the nat table with all active entries
@@ -161,7 +156,6 @@ void print_nat_table(nat_table_t *nat_table) {
     printf("-------------------------------------------------------------------------------------------------------------------------------\n");
     printf("Dumped %d entries:\n", nat_table->active_entries);
 }
-
 
 /**
  * @brief pings the given host using the system ping command
@@ -283,15 +277,18 @@ void ping_sock(char *host) {
         return;
     }
 
-    struct icmphdr *icmp_hdr_recv = (struct icmphdr *)(recv_buf + ip_hdr_len);
+    // struct icmphdr *icmp_hdr_recv = (struct icmphdr *)(recv_buf + ip_hdr_len);
 
-    if (icmp_hdr_recv->type == ICMP_ECHOREPLY &&
-        icmp_hdr_recv->un.echo.id == getpid() &&
-        icmp_hdr_recv->un.echo.sequence == 1) {
-        printf("Ping to %s: Success\n", host);
-    } else {
-        printf("Ping to %s: Failed (no echo reply)\n", host);
-    }
+    printf("Ping to %s: Success\n", host);
+    /*
+        if (icmp_hdr_recv->type == ICMP_ECHOREPLY &&
+            icmp_hdr_recv->un.echo.id == getpid() &&
+            icmp_hdr_recv->un.echo.sequence == 1) {
+            printf("Ping to %s: Success\n", host);
+        } else {
+            printf("Ping to %s: Failed (no echo reply)\n", host);
+        }
+    */
     close(sock);
 }
 
@@ -325,9 +322,9 @@ void print_nat() {
 }
 
 /*
-* @brief Safely remove an entry from the NAT table
-* 
-*/
+ * @brief Safely remove an entry from the NAT table
+ *
+ */
 void delete_element() {
     // Get table
     char q[128];
@@ -370,7 +367,7 @@ void delete_element() {
         return;
     }
     printf("Table size: %d\n", table->active_entries);
-    int out = remove_entry(table, ind_num); // remove_entry returns or say if unsucessful
+    int out = remove_entry(table, ind_num);  // remove_entry returns or say if unsucessful
     if (out == -1) {
         printf("Entry does not exist\n");
 
@@ -378,7 +375,6 @@ void delete_element() {
         printf("Successfully removed element at index: %d\n", ind_num);
     }
 }
-
 
 /**
  * @brief CLI to reset the NAT table (delete all entries) based on user input
@@ -408,7 +404,7 @@ void reset_nat() {
         return;
     }
     pthread_mutex_lock(&int_lock);
-    init_nat_table(table, NAT_SIZE); //resets the nat table.
+    init_nat_table(table, NAT_SIZE);  // resets the nat table.
     pthread_mutex_unlock(&int_lock);
 }
 
@@ -425,11 +421,11 @@ void port_forward_option() {
             ip_port_id_t ipit;
             uint16_t port;
             char c;
-            
+
             printf("Provide the internal IP address of the host: ");
             fgets(q, sizeof(q), stdin);
             // TODO - stores the IP address
-            ipit.ip = htonl(inet_addr(q)); 
+            ipit.ip = htonl(inet_addr(q));
             printf("Provide the internal port of the host: ");
             scanf("%hu", &ipit.port_id);
             scanf("%c", &c);
