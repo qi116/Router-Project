@@ -201,10 +201,14 @@ void parse_config(const char *filename) {
             } else if (strcmp(key, "internal_ip") == 0) {
                 uint32_t temp_ip;
                 if (inet_pton(AF_INET, value, &temp_ip) == 1) {
-                    INTERNAL_IP = temp_ip; // Already in network byte order
+                    temp_ip = ntohl(temp_ip);
+                    if ((temp_ip & 0xFFFFFF00) == 0x0A000000) { // Check if within 10.0.0.x range
+                        INTERNAL_IP = htonl(temp_ip);
+                    } else {
+                        fprintf(stderr, "IP not in 10.0.0.x range, using default");
+                    }
                 } else {
                     fprintf(stderr, "Invalid IP format, using default: %s\n", value);
-                    break;
                 }
             } else {
                 fprintf(stderr, "Unknown config key: %s\n", key);
@@ -220,6 +224,13 @@ void parse_config(const char *filename) {
     if (ip_pool == NULL) {
         fprintf(stderr, "Failed to allocate memory for IP pool\n");
         exit(EXIT_FAILURE);
+    }
+    // Ensure pool is in valid range
+    if (NAT_SIZE > 254) {
+        NAT_SIZE = 254;
+    }
+    if (PORT_ID_RANGE > 65535) {
+        PORT_ID_RANGE = 65535;
     }
 
     // Print configured globals
