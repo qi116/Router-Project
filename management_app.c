@@ -277,18 +277,16 @@ void ping_sock(char *host) {
         return;
     }
 
-    // struct icmphdr *icmp_hdr_recv = (struct icmphdr *)(recv_buf + ip_hdr_len);
+    struct icmphdr *icmp_hdr_recv = (struct icmphdr *)(recv_buf + ip_hdr_len);
 
-    printf("Ping to %s: Success\n", host);
-    /*
-        if (icmp_hdr_recv->type == ICMP_ECHOREPLY &&
-            icmp_hdr_recv->un.echo.id == getpid() &&
-            icmp_hdr_recv->un.echo.sequence == 1) {
-            printf("Ping to %s: Success\n", host);
-        } else {
-            printf("Ping to %s: Failed (no echo reply)\n", host);
-        }
-    */
+    if (icmp_hdr_recv->type == ICMP_ECHOREPLY &&
+        icmp_hdr_recv->un.echo.id == getpid() &&
+        icmp_hdr_recv->un.echo.sequence == 1) {
+        printf("Ping to %s: Success\n", host);
+    } else {
+        printf("Ping to %s: Failed (no echo reply)\n", host);
+    }
+
     close(sock);
 }
 
@@ -474,9 +472,9 @@ void *management_cli(void *) {
             if (*q && q[ln] == '\n')  // remove new line at the end
                 q[ln] = '\0';
 
-            ping_sock(q);
+            // ping_sock(q);
             // Only allowing hard coded IP for google because otherwise code injection is possible.
-            // ping("8.8.8.8");
+            ping("8.8.8.8");
         } else if (q[0] == '3') {
             print_nat();
         } else if (q[0] == '4') {
