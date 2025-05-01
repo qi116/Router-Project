@@ -53,8 +53,11 @@ ip_port_id_t error_ip_port_id() {
 /**
  * Initalizes or resets a nat_table_t
  */
-void init_nat_table(nat_table_t *nat_table) {
-    memset(nat_table, 0, sizeof(nat_table_t));
+void init_nat_table(nat_table_t *nat_table, uint32_t num_entries) {
+
+    (nat_table)->table = (nat_entry_t *) malloc(num_entries * sizeof(nat_entry_t));
+    memset(nat_table->table, 0, num_entries * sizeof(nat_entry_t));
+
 
     // initialize lookup hashmaps
     init_map(&nat_table->int_lookup);
@@ -411,7 +414,7 @@ ip_port_id_t incoming_translation(nat_table_t *nat_table, uint8_t proto, ip_port
 void test_nat_table() {
     // init table
     nat_table_t test_table;
-    init_nat_table(&test_table);
+    init_nat_table(&test_table, NAT_SIZE);
 
     ip_port_id_t internals[5];
     ip_port_id_t externals[5];

@@ -9,11 +9,6 @@
 #include "queue.h"
 
 #define STARTING_PORT_ID 49152
-// Ensure PORT_ID_RANGE & NAT_SIZE <= MAX_QUEUE
-#define PORT_ID_RANGE 8192
-#define NAT_SIZE 4096
-// 5 minute entry timeout
-#define ENTRY_TIMEOUT 300
 
 enum tcp_states { NONE,
                   FIN1,
@@ -38,7 +33,7 @@ typedef struct {
 } nat_entry_t;
 
 typedef struct {
-    nat_entry_t table[NAT_SIZE];
+    nat_entry_t *table;
     hashmap_t int_lookup;
     hashmap_t nat_lookup;
     queue_t next_table_idx;
@@ -54,7 +49,7 @@ extern nat_table_t icmp_table;
 void ip_port_id_to_key(char *, ip_port_id_t);
 bool ip_port_id_equal(ip_port_id_t, ip_port_id_t);
 ip_port_id_t error_ip_port_id();
-void init_nat_table(nat_table_t *);
+void init_nat_table(nat_table_t *, uint32_t num_entries);
 void dump_nat_table(nat_table_t *);
 int add_entry(nat_table_t *, uint8_t, ip_port_id_t, ip_port_id_t, bool);
 int add_entry_pf(nat_table_t *, uint8_t, ip_port_id_t, ip_port_id_t, uint16_t);

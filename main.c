@@ -64,15 +64,23 @@ int main() {
     public_ip = ntohl(get_ip(EXT_INTERFACE));
     printf("Obtained the external IP address of ther router\n");
     // this currently sets the internal interface IP
-    set_ip(INT_INTERFACE, htonl(0x0A000001));
-    internal_ip = htonl(0x0A000001);
-    printf("Set the internal IP address of the router\n");
     
+    parse_config(".conf");
+    printf("Parsed the config file and initalized global variables\n");
+    set_ip(INT_INTERFACE, (INTERNAL_IP));
+    printf("Set the internal IP address of the router\n");
+
+    
+
     // init the hash tables
-    init_nat_table(&tcp_table);
-    init_nat_table(&udp_table);
-    init_nat_table(&icmp_table);
+    init_nat_table(&tcp_table, NAT_SIZE);
+    init_nat_table(&udp_table, NAT_SIZE);
+    init_nat_table(&icmp_table, NAT_SIZE);
     printf("Initalized the nat tables\n");
+
+
+    initialize_ip_pool();
+    printf("Initialized the ip pool\n");
     
     init_firewalls();
 
@@ -92,7 +100,7 @@ int main() {
         printf("Error creating thread 1\n");
         exit_router_err();
     }
-    // Add dhcp server function
+    // // Add dhcp server function
     printf("Nat incoming server \n");
     // Add nat incoming server function that takes saddr
     if (pthread_create(&nat_incoming_thread, NULL, incoming_nat, (void*)&incoming_args) != 0) { // Create thread 1

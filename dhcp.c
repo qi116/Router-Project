@@ -164,7 +164,7 @@ void send_dhcp_offer(int sockfd, struct dhcp_packet *packet) {
 
     options[21] = 3;   // Router option to make default gateway 10.0.0.1
     options[22] = 4;   // Length
-    *(uint32_t *)&options[23] = inet_addr(IP_POOL_START);
+    *(uint32_t *)&options[23] = (INTERNAL_IP);
 
     // End Option
     options[27] = 0xFF;
@@ -316,7 +316,7 @@ void send_dhcp_ack(int sockfd, struct dhcp_packet *packet) {
 
     options[21] = 3;   // Router option to make default gateway 10.0.0.1
     options[22] = 4;   // Length
-    *(uint32_t *)&options[23] = inet_addr(IP_POOL_START);
+    *(uint32_t *)&options[23] = INTERNAL_IP;
 
     // End Option
     options[27] = 0xFF;
@@ -385,11 +385,7 @@ void *handle_dhcp_server() {
     }
 
 
-    memset(ip_pool, 0, sizeof(ip_pool));  // Zero before initializing
-
-    fflush(stdout);
     init_map(&mac_to_ip_map); // Initialize the hashmap
-    initialize_ip_pool();
     
     while (1) {
         fflush(stdout);
